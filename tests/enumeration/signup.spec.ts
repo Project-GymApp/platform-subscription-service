@@ -37,4 +37,34 @@ describe('public enumeration', () => {
     expect(texts).not.toContain(body.owner.documentNumber);
     expect(texts).not.toContain(body.gymName === 'Gimnasio Norte' ? 'tenantId' : body.gymName);
   });
+
+  it('leakage sweep: every public route, against a gym that exists, says nothing about it beyond taken or free', async () => {
+    const { body, tenantId } = await signUp(svc, planId, { gymName: 'Gimnasio Secreto Único', owner: { ...signupBody(planId).owner, firstName: 'Beatriz', lastName: 'Quintero' } });
+    const reservedSlug = `res-${body.slug}`;
+    svc.peers.reserved.add(reservedSlug);
+    const held = signupBody(planId);
+    await svc.call('POST', '/public/v1/signups', undefined, held);
+
+    const answers = {
+      options: await svc.call('GET', '/public/v1/signup-options'),
+      usedAvail: await svc.call('GET', `/public/v1/slugs/${body.slug}/availability`),
+      heldAvail: await svc.call('GET', `/public/v1/slugs/${held.slug}/availability`),
+      reservedAvail: await svc.call('GET', `/public/v1/slugs/${reservedSlug}/availability`),
+      malformedAvail: await svc.call('GET', '/public/v1/slugs/NOT%20A%20CODE!/availability'),
+      usedSubmit: await svc.call('POST', '/public/v1/signups', undefined, signupBody(planId, { slug: body.slug })),
+      sameEmailSubmit: await svc.call('POST', '/public/v1/signups', undefined, signupBody(planId, { owner: body.owner })),
+      confirm: await svc.call('POST', '/public/v1/signups/confirm', undefined, { token: 'z'.repeat(43) }),
+    };
+    const all = Object.values(answers).map((a) => a.text).join(' ');
+    for (const secret of [tenantId, body.owner.email, body.owner.documentNumber, 'Secreto', 'Beatriz', 'Quintero', 'staffId', 'tenantId']) {
+      expect(all).not.toContain(secret);
+    }
+    // Taken however it is taken: in use, held by a pending sign-up, reserved, or not a code at all - one answer.
+    const unavailable = [answers.usedAvail, answers.heldAvail, answers.reservedAvail, answers.malformedAvail].map((a) => a.text);
+    expect(new Set(unavailable).size).toBe(1);
+    expect(JSON.parse(unavailable[0])).toEqual({ available: false });
+    // A taken code is refused, and says nothing else.
+    expect(answers.usedSubmit.status).toBe(409);
+    expect(Object.keys(answers.usedSubmit.body).sort()).toEqual(['status', 'title', 'traceId', 'type']);
+  });
 });

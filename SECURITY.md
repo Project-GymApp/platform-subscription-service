@@ -13,3 +13,6 @@
 - **Operator port**: one static credential, constant-time compare; any request carrying `Authorization` is refused.
 - **Service tokens** (C21): RS256 `private_key_jwt`, audience per callee; inbound C10 requires audience `platform-subscription`
   and scope `subscription:entitlements`.
+- **Operator credential**: `OPERATOR_CREDENTIAL` (24+ characters) never appears in a log, response or error; the operator port
+  serves nothing to a staff session.
+- **Reporting a problem**: security issues go to the project owner privately, not in an issue.

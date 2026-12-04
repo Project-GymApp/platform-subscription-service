@@ -30,3 +30,5 @@ pnpm lint; pnpm typecheck
 
 Sign-up is a table-backed state machine (`PENDING -> SETTING_UP -> DONE | FAILED | LAPSED`), five
 resumable steps, one peer call per step, never inside a transaction. See `SECURITY.md` for what is stored.
+
+Operations (stuck sign-ups, the outbox, the reconciler, key rotation): `docs/operations.md`.

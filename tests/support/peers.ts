@@ -2,6 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+/**
+ * What Organization's C28 answers when the gym has no active subscription: the same body as
+ * `ApiException.subscriptionMissing()` there (tests/contract/organization-completion.spec.ts holds the two together).
+ */
+export const SUBSCRIPTION_MISSING = {
+  type: 'https://virtue.app/errors/subscription-missing',
+  title: 'Subscription missing',
+  status: 422,
+  detail: 'The gym has no active subscription.',
+} as const;
+
 export type Peer = 'organization' | 'people' | 'auth';
 
 export interface Seen {
@@ -33,7 +44,8 @@ export class FakePeers {
   readonly reserved = new Set<string>();
   /** Gyms that exist as far as C7 is concerned. */
   readonly known = new Set<string>();
-  /** Require a subscription before completing (C28 refusal `subscription-missing`) unless this is false. */
+  /** Gyms for which the stand-in refuses to complete, as Organization does without an active subscription (C28). */
+  readonly unsubscribed = new Set<string>();
   private readonly servers = new Map<Peer, { server: Server; url: string }>();
 
   static async start(): Promise<FakePeers> {
@@ -115,6 +127,7 @@ export class FakePeers {
     }
     m = /^\/internal\/v1\/tenants\/([^/]+)\/complete$/.exec(path);
     if (method === 'POST' && m) {
+      if (this.unsubscribed.has(m[1])) return reply(422, SUBSCRIPTION_MISSING);
       this.complete.add(m[1]);
       return reply(200, { status: 'COMPLETE' });
     }

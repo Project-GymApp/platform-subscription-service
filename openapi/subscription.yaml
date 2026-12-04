@@ -1,0 +1,602 @@
+openapi: 3.0.3
+info:
+  title: Platform Subscription Service (010)
+  version: 1.0.0
+  description: >
+    Three surfaces over one service. Public sign-up (no session) and a gym's own subscription (session) and
+    C10 (service token) on 8089; Virtue's operator surface on 9089. Prices are decimal strings. Errors are
+    problem details with a correlationId.
+servers:
+  - url: http://localhost:8089
+    description: public, staff, internal
+  - url: http://localhost:9089
+    description: operator
+
+paths:
+  /public/v1/signup-options:
+    get:
+      tags: [public]
+      operationId: signupOptions
+      description: Offered plans, offered country settings and the current terms. No entitlements.
+      responses:
+        '200':
+          description: Options.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignupOptions' }
+        '429': { $ref: '#/components/responses/TooMany' }
+
+  /public/v1/slugs/{slug}/availability:
+    parameters:
+      - { name: slug, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [public]
+      operationId: slugAvailability
+      description: Whether a short code is usable. One answer for in use, reserved, held or malformed.
+      responses:
+        '200':
+          description: Answer.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available]
+                additionalProperties: false
+                properties:
+                  available: { type: boolean }
+        '429': { $ref: '#/components/responses/TooMany' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /public/v1/signups:
+    post:
+      tags: [public]
+      operationId: submitSignup
+      description: >
+        Creates a PENDING sign-up and asks for the confirmation email. Creates nothing elsewhere. The
+        answer is identical for every well-formed request whose short code is free.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignupRequest' }
+      responses:
+        '202':
+          description: Confirmation email requested.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                additionalProperties: false
+                properties:
+                  status: { type: string, enum: [CONFIRMATION_SENT] }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/TooMany' }
+
+  /public/v1/signups/confirm:
+    post:
+      tags: [public]
+      operationId: confirmSignup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, minLength: 1 }
+      responses:
+        '200':
+          description: Current state of the sign-up; a repeat changes nothing.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                additionalProperties: false
+                properties:
+                  status: { type: string, enum: [SETTING_UP, DONE, FAILED] }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/TooMany' }
+
+  /api/v1/subscription:
+    get:
+      tags: [staff]
+      operationId: getSubscription
+      security: [{ session: [subscription.read] }]
+      responses:
+        '200':
+          description: The gym's subscription and the plans on offer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffSubscription' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /api/v1/subscription/plan:
+    put:
+      tags: [staff]
+      operationId: changePlan
+      security: [{ session: [subscription.manage] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanChange' }
+      responses:
+        '200':
+          description: Changed, effective at once.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+
+  /api/v1/subscription/cancel:
+    post:
+      tags: [staff]
+      operationId: cancelSubscription
+      security: [{ session: [subscription.manage] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: boolean }
+      responses:
+        '200':
+          description: Cancelled; the gym's suspension applied or pending.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+
+  /internal/v1/tenants/{tenantId}/entitlements:
+    parameters:
+      - { name: tenantId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [internal]
+      operationId: entitlements
+      description: C10. Service token with scope subscription:entitlements. NONE is an answer, not an error.
+      security: [{ service: [subscription:entitlements] }]
+      responses:
+        '200':
+          description: What the gym's subscription says.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subscriptionStatus, planName, entitlements]
+                additionalProperties: false
+                properties:
+                  subscriptionStatus: { type: string, enum: [NONE, ACTIVE, CANCELLED] }
+                  planName: { type: string, nullable: true }
+                  entitlements: { type: object }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+
+  /operator/v1/plans:
+    get:
+      tags: [operator]
+      operationId: listPlans
+      security: [{ operator: [] }]
+      responses:
+        '200':
+          description: Every plan, offered and withdrawn.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Plan' }
+        '401': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [operator]
+      operationId: createPlan
+      security: [{ operator: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanCreate' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plan' }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /operator/v1/plans/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [operator]
+      operationId: getPlan
+      security: [{ operator: [] }]
+      responses:
+        '200':
+          description: The plan.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plan' }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [operator]
+      operationId: updatePlan
+      description: Description, prices, currency, entitlements. The name never changes.
+      security: [{ operator: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plan' }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /operator/v1/plans/{id}/withdraw:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [operator]
+      operationId: withdrawPlan
+      security: [{ operator: [] }]
+      responses:
+        '200':
+          description: No longer offered; gyms on it stay on it.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plan' }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /operator/v1/plans/{id}/offer:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [operator]
+      operationId: offerPlan
+      security: [{ operator: [] }]
+      responses:
+        '200':
+          description: Offered again.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plan' }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /operator/v1/signups:
+    get:
+      tags: [operator]
+      operationId: listSignups
+      security: [{ operator: [] }]
+      parameters:
+        - { name: state, in: query, schema: { type: string, enum: [PENDING, SETTING_UP, DONE, FAILED, LAPSED] } }
+        - { name: stuck, in: query, schema: { type: boolean } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Sign-ups, newest first.
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+
+  /operator/v1/signups/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [operator]
+      operationId: getSignup
+      description: Never shows the confirmation hash; owner fields only while still held.
+      security: [{ operator: [] }]
+      responses:
+        '200':
+          description: The sign-up.
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /operator/v1/signups/{id}/resume:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [operator]
+      operationId: resumeSignup
+      security: [{ operator: [] }]
+      responses:
+        '200':
+          description: Back to SETTING_UP.
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /operator/v1/tenants/{tenantId}/subscription:
+    parameters:
+      - { name: tenantId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [operator]
+      operationId: operatorGetSubscription
+      security: [{ operator: [] }]
+      responses:
+        '200':
+          description: The gym's subscription.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [operator]
+      operationId: attachSubscription
+      description: Attach to a hand-provisioned gym. 200 when one exists already.
+      security: [{ operator: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanChange' }
+      responses:
+        '200':
+          description: Already had one; nothing changed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+        '201':
+          description: Attached.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /operator/v1/tenants/{tenantId}/subscription/plan:
+    parameters:
+      - { name: tenantId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [operator]
+      operationId: operatorChangePlan
+      security: [{ operator: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanChange' }
+      responses:
+        '200':
+          description: Changed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+
+  /operator/v1/tenants/{tenantId}/subscription/restore:
+    parameters:
+      - { name: tenantId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [operator]
+      operationId: restoreSubscription
+      description: Lifts only the SUBSCRIPTION suspension cause.
+      security: [{ operator: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: Active again.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+
+components:
+  securitySchemes:
+    session:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Staff session (RS256). Scopes name the permission code required.
+    service:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Service token (C21), audience platform-subscription.
+    operator:
+      type: apiKey
+      in: header
+      name: X-Operator-Credential
+
+  responses:
+    Problem:
+      description: Problem details, with a correlationId.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Malformed:
+      description: Malformed request; names the fields at fault, never their values.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooMany:
+      description: Rate limited.
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unavailable:
+      description: A dependency could not answer; safe to retry.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        correlationId: { type: string }
+        errors: { type: array, items: { type: object } }
+    Plan:
+      type: object
+      required: [id, name, description, monthlyPrice, yearlyPrice, currency, entitlements, status]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        monthlyPrice: { type: string }
+        yearlyPrice: { type: string }
+        currency: { type: string }
+        entitlements: { type: object }
+        status: { type: string, enum: [OFFERED, WITHDRAWN] }
+    PlanCreate:
+      type: object
+      required: [name, monthlyPrice, yearlyPrice, currency]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        description: { type: string, maxLength: 2000 }
+        monthlyPrice: { type: string }
+        yearlyPrice: { type: string }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+    PlanChange:
+      type: object
+      required: [planId, period]
+      properties:
+        planId: { type: string, format: uuid }
+        period: { type: string, enum: [MONTHLY, YEARLY] }
+    PublicPlan:
+      type: object
+      required: [id, name, description, monthlyPrice, yearlyPrice, currency]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        monthlyPrice: { type: string }
+        yearlyPrice: { type: string }
+        currency: { type: string }
+        withdrawn: { type: boolean }
+    SignupOptions:
+      type: object
+      required: [plans, countrySettings, terms]
+      properties:
+        plans: { type: array, items: { $ref: '#/components/schemas/PublicPlan' } }
+        countrySettings:
+          type: array
+          items:
+            type: object
+            required: [currency, timezone, label]
+            properties:
+              currency: { type: string }
+              timezone: { type: string }
+              label: { type: string }
+        terms:
+          type: object
+          required: [version, url]
+          properties:
+            version: { type: string }
+            url: { type: string }
+    SignupRequest:
+      type: object
+      required: [gymName, slug, currency, timezone, owner, planId, period, termsVersion]
+      properties:
+        gymName: { type: string }
+        slug: { type: string }
+        currency: { type: string }
+        timezone: { type: string }
+        owner:
+          type: object
+          required: [firstName, lastName, email, documentType, documentNumber]
+          properties:
+            firstName: { type: string }
+            lastName: { type: string }
+            email: { type: string }
+            documentType: { type: string }
+            documentNumber: { type: string }
+        planId: { type: string, format: uuid }
+        period: { type: string, enum: [MONTHLY, YEARLY] }
+        termsVersion: { type: string }
+    Subscription:
+      type: object
+      required: [state, plan, period, price, since, termsVersion, suspension]
+      properties:
+        state: { type: string, enum: [ACTIVE, CANCELLED] }
+        plan:
+          type: object
+          required: [id, name, description]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            description: { type: string }
+        period: { type: string, enum: [MONTHLY, YEARLY] }
+        price:
+          type: object
+          required: [amount, currency]
+          properties:
+            amount: { type: string }
+            currency: { type: string }
+        since: { type: string, format: date-time }
+        termsVersion: { type: string, nullable: true }
+        suspension: { type: string, enum: [applied, pending, none] }
+    StaffSubscription:
+      allOf:
+        - $ref: '#/components/schemas/Subscription'
+        - type: object
+          required: [offeredPlans]
+          properties:
+            offeredPlans: { type: array, items: { $ref: '#/components/schemas/PublicPlan' } }
