@@ -1,0 +1,62 @@
+import { asOwner } from '../support/db';
+import { plan, signupBody, email } from '../support/fixtures';
+import { RunningService, TERMS } from '../support/service';
+
+describe('public sign-up surface', () => {
+  let svc: RunningService;
+  let planId: string;
+  beforeAll(async () => {
+    svc = await RunningService.start();
+    planId = (await plan(svc, { entitlements: undefined })).id;
+  });
+  afterAll(() => svc.stop());
+
+  it('options: offered plans only, no entitlements, current terms', async () => {
+    const hidden = await plan(svc);
+    await svc.op('POST', `/operator/v1/plans/${hidden.id}/withdraw`);
+    const { status, body } = await svc.call('GET', '/public/v1/signup-options');
+    expect(status).toBe(200);
+    expect(body.plans.some((p: { id: string }) => p.id === hidden.id)).toBe(false);
+    expect(JSON.stringify(body)).not.toContain('entitlements');
+    expect(body.terms).toEqual({ version: TERMS, url: 'https://virtue.test/terms' });
+    expect(body.countrySettings[0]).toMatchObject({ currency: 'COP', timezone: 'America/Bogota' });
+  });
+
+  it('availability: free, used, reserved, invalid, and 503 when Organization is down', async () => {
+    const b = signupBody(planId);
+    expect((await svc.call('GET', `/public/v1/slugs/${b.slug}/availability`)).body).toEqual({ available: true });
+    svc.peers.reserved.add(b.slug);
+    expect((await svc.call('GET', `/public/v1/slugs/${b.slug}/availability`)).body).toEqual({ available: false });
+    expect((await svc.call('GET', '/public/v1/slugs/-bad-/availability')).body).toEqual({ available: false });
+    svc.peers.down.add('organization');
+    const down = await svc.call('GET', `/public/v1/slugs/${signupBody(planId).slug}/availability`);
+    svc.peers.down.delete('organization');
+    expect(down.status).toBe(503);
+  });
+
+  it('submit validates: stale terms, unknown country, bad period, malformed email', async () => {
+    expect((await svc.call('POST', '/public/v1/signups', undefined, signupBody(planId, { termsVersion: '1999' }))).status).toBe(422);
+    expect((await svc.call('POST', '/public/v1/signups', undefined, signupBody(planId, { currency: 'USD' }))).status).toBe(422);
+    expect((await svc.call('POST', '/public/v1/signups', undefined, signupBody(planId, { period: 'WEEKLY' }))).status).toBe(400);
+    const b = signupBody(planId);
+    expect((await svc.call('POST', '/public/v1/signups', undefined, { ...b, owner: { ...b.owner, email: 'nope' } })).status).toBe(400);
+  });
+
+  it('rate limits per source and per email with Retry-After', async () => {
+    const limited = await RunningService.start({ SIGNUPS_PER_SOURCE_HOUR: '2', SIGNUPS_PER_EMAIL_HOUR: '1' });
+    try {
+      const p = (await plan(limited)).id;
+      await asOwner(`DELETE FROM sign_ups WHERE source_hash IS NOT NULL`);
+      const e = email();
+      const mk = () => signupBody(p, { owner: { ...signupBody(p).owner, email: e } });
+      expect((await limited.call('POST', '/public/v1/signups', undefined, mk())).status).toBe(202);
+      const second = await limited.call('POST', '/public/v1/signups', undefined, mk());
+      expect(second.status).toBe(429);
+      expect(Number(second.retryAfter)).toBeGreaterThan(0);
+      expect((await limited.call('POST', '/public/v1/signups', undefined, signupBody(p))).status).toBe(202);
+      expect((await limited.call('POST', '/public/v1/signups', undefined, signupBody(p))).status).toBe(429);
+    } finally {
+      await limited.stop();
+    }
+  });
+});

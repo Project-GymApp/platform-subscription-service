@@ -1,0 +1,16 @@
+# Local development: this service's database. The platform broker and the other
+# services are Virtue SaaS's platform/compose.yaml.
+services:
+  postgres:
+    image: postgres:17-alpine
+    ports:
+      - "5445:5432"
+    environment:
+      POSTGRES_DB: subscription
+      POSTGRES_USER: subscription_owner
+      POSTGRES_PASSWORD: owner_password
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "subscription_owner", "-d", "subscription"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
