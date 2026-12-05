@@ -1,11 +1,11 @@
 import { ApiError } from '../common/errors/api-error';
-import type { Plan } from '../plans/interfaces/plan.interface';
+import type { PlanView } from '../plans/interfaces/plan-view.interface';
 import type { Period, Subscription } from './interfaces/subscription.interface';
 import type { SubscriptionView } from './interfaces/subscription-view.interface';
 
-export const priceFor = (plan: Plan, period: Period): string => (period === 'MONTHLY' ? plan.monthlyPrice : plan.yearlyPrice);
+export const priceFor = (plan: PlanView, period: Period): string => (period === 'MONTHLY' ? plan.monthlyPrice : plan.yearlyPrice);
 
-export function viewOf(sub: Subscription, plan: Plan): SubscriptionView {
+export function viewOf(sub: Subscription, plan: PlanView): SubscriptionView {
   const cancelled = sub.state === 'CANCELLED';
   return {
     state: sub.state,
@@ -19,7 +19,7 @@ export function viewOf(sub: Subscription, plan: Plan): SubscriptionView {
   };
 }
 
-export function publicPlan(p: Plan, held?: string) {
+export function publicPlan(p: PlanView, held?: string) {
   return {
     id: p.id,
     name: p.name,
@@ -31,7 +31,7 @@ export function publicPlan(p: Plan, held?: string) {
   };
 }
 
-export function requirePlan(plan: Plan | undefined): Plan {
+export function requirePlan(plan: PlanView | undefined): PlanView {
   if (!plan) throw ApiError.notFound();
   return plan;
 }

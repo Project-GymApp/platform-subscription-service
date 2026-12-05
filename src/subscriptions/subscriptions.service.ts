@@ -5,7 +5,7 @@ import type { EntityManager } from 'typeorm';
 import { TenantTransaction } from '../database/tenant-transaction.service';
 import { OutboxService } from '../messaging/outbox.service';
 import { Metrics } from '../observability/metrics';
-import type { Plan } from '../plans/interfaces/plan.interface';
+import type { PlanView } from '../plans/interfaces/plan-view.interface';
 import { PlansService } from '../plans/plans.service';
 import type { Actor } from './interfaces/actor.interface';
 import type { Period, State, Subscription } from './interfaces/subscription.interface';
@@ -183,8 +183,8 @@ export class SubscriptionsService {
     em: EntityManager,
     sub: Subscription,
     kind: 'ACTIVATED' | 'CHANGED' | 'CANCELLED' | 'RESTORED',
-    from: Plan | undefined,
-    to: Plan | undefined,
+    from: PlanView | undefined,
+    to: PlanView | undefined,
     fromPeriod: Period | undefined,
     toPeriod: Period | undefined,
     actor: Actor,

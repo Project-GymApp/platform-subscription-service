@@ -32,6 +32,7 @@ export class RateLimitService {
   async checkSignup(em: EntityManager, sourceHash: string, emailHash: string): Promise<void> {
     const perSource = this.config.get('SIGNUPS_PER_SOURCE_HOUR', { infer: true });
     const perEmail = this.config.get('SIGNUPS_PER_EMAIL_HOUR', { infer: true });
+    // Raw SQL (R-705): two filtered counts over the same hour in one pass, which the query builder has no form for.
     const rows: { by_source: string; by_email: string }[] = await em.query(
       `SELECT count(*) FILTER (WHERE source_hash = $1) AS by_source,
               count(*) FILTER (WHERE email_hash = $2)  AS by_email

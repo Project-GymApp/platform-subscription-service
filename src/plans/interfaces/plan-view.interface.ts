@@ -1,5 +1,5 @@
 /** A plan of Virtue's catalog as the operator and the gyms see it (FR-009). */
-export interface Plan {
+export interface PlanView {
   readonly id: string;
   readonly name: string;
   readonly description: string;
