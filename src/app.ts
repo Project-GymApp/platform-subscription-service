@@ -19,7 +19,7 @@ import { SubscriptionsModule } from './subscriptions/subscriptions.module';
  * Three listeners over the one core:
  *
  * - 8089  `/public/v1` (sign-up, no session), `/api/v1/subscription` (staff),
- *         `/internal/v1` (service token: C10)
+ *         `/internal/v1` (service token)
  * - 8189  health and metrics
  * - 9089  `/operator/v1` (static credential; refuses any Authorization header)
  */

@@ -16,14 +16,14 @@ import { priceFor } from './subscriptions.mapper';
 type Period = Subscription['period'];
 
 /**
- * One subscription per gym, and its history (FR-012-FR-016). Every operation
+ * One subscription per gym, and its history. Every operation
  * is one transaction in the gym's own context: the row, the history row and
- * the outbox event commit together or not at all (001 FR-039). The unique
+ * the outbox event commit together or not at all. The unique
  * `tenant_id` is what makes two concurrent attaches one subscription.
  *
  * Suspending the gym is NOT done here: cancelling records the intent
  * (`gym_suspension` differs from `state`) and the reconciler tells Organization
- * (research R-607), so a commit failure can never leave a suspended gym with an
+ * so a commit failure can never leave a suspended gym with an
  * active subscription.
  */
 @Injectable()
@@ -40,9 +40,9 @@ export class SubscriptionsService {
   }
 
   /**
-   * Creates the gym's subscription, or returns the one it has (idempotent,
-   * FR-012). `requireOffered` is false for a sign-up: a plan withdrawn between
-   * submit and confirm is still honoured (edge case).
+   * Creates the gym's subscription, or returns the one it has (idempotent).
+   * `requireOffered` is false for a sign-up: a plan withdrawn between
+   * submit and confirm is still honoured.
    */
   async activate(
     tenantId: string,
@@ -81,7 +81,7 @@ export class SubscriptionsService {
     });
   }
 
-  /** Moves to another plan and/or period, effective at once (FR-013). */
+  /** Moves to another plan and/or period, effective at once. */
   async change(tenantId: string, planId: string, period: Period, actor: Actor): Promise<Subscription> {
     return this.transaction.run(tenantId, async (em) => {
       const current = await this.lock(em, tenantId);
@@ -104,7 +104,7 @@ export class SubscriptionsService {
     });
   }
 
-  /** Cancels. The gym's suspension follows through the reconciler (R-607). */
+  /** Cancels. The gym's suspension follows through the reconciler. */
   async cancel(tenantId: string, actor: Actor): Promise<Subscription> {
     return this.transaction.run(tenantId, async (em) => {
       const current = await this.lock(em, tenantId);

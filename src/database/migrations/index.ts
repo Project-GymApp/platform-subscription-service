@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * The schema, as TypeORM migrations (research R-706). Each wraps one SQL file
+ * The schema, as TypeORM migrations. Each wraps one SQL file
  * from `sql/`, run verbatim by the owner role: roles, grants and row-level
  * security policies cannot be expressed as entities. Forward only.
  *

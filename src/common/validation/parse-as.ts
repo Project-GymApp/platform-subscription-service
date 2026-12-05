@@ -11,7 +11,7 @@ export class ValidationFailed extends Error {
 /**
  * Validates input that does not arrive through an HTTP route - a consumed
  * message, a peer service's answer - against its DTO, by the same mechanism as
- * the request pipe (research R-707). Returns the typed instance or throws
+ * the request pipe. Returns the typed instance or throws
  * ValidationFailed; the caller decides what a failure means (set the message
  * aside, treat the peer as failing).
  */

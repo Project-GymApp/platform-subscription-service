@@ -9,8 +9,8 @@ import { OutboxCipher } from './outbox-cipher.service';
 
 /**
  * Writes into `outbox` inside the caller's transaction, so a message exists
- * exactly when the change does (001 FR-039, research R-616). The row holds
- * 001's whole envelope; absent values are JSON null, never "".
+ * exactly when the change does. The row holds the platform's whole event
+ * envelope; absent values are JSON null, never "".
  */
 @Injectable()
 export class OutboxService {

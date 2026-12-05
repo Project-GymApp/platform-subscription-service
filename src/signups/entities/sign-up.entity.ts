@@ -2,7 +2,7 @@ import { Column, Entity, PrimaryColumn } from 'typeorm';
 
 /**
  * `sign_ups` (migration 004): a gym joining before it exists, belonging to no
- * gym. The owner's fields are set to NULL once it lapses or is done (R-613).
+ * gym. The owner's fields are set to NULL once it lapses or is done.
  */
 @Entity('sign_ups')
 export class SignUp {

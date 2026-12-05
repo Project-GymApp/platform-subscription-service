@@ -2,7 +2,7 @@ import { currentContext } from './correlation';
 import type { LogContext } from './interfaces/log-context.interface';
 
 /**
- * Structured logs carrying tenant and correlation id (Constitution X, FR-029).
+ * Structured logs carrying tenant and correlation id.
  *
  * The logger is given identifiers, never an event: a description, a display
  * name or any payload value must not reach a log line. Anything not on the

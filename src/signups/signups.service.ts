@@ -23,7 +23,7 @@ import type { SignupState } from './interfaces/signup-state.interface';
 export const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
 export const slugKey = (slug: string): string => slug.trim().toLowerCase();
 
-/** What lapsing sets: the state, and the owner's personal data dropped (R-613). */
+/** What lapsing sets: the state, and the owner's personal data dropped. */
 export const LAPSED: QueryDeepPartialEntity<SignUp> = {
   state: 'LAPSED',
   ownerFirstName: null,
@@ -35,14 +35,14 @@ export const LAPSED: QueryDeepPartialEntity<SignUp> = {
 };
 
 /**
- * Sign-up: a gym joining before it exists (US1, FR-001-FR-008). Submitting
+ * Sign-up: a gym joining before it exists. Submitting
  * creates ONE row and one email request and nothing in any other service
- * (invariant 4: nothing for an unconfirmed address). Confirming starts the
+ * - nothing for an unconfirmed address. Confirming starts the
  * setting-up that the worker carries out; it never runs inside this request.
  */
 @Injectable()
 export class SignupsService {
-  /** Set by the worker module so `confirm` can start work at once (SC-002). */
+  /** Set by the worker module so `confirm` can start work at once. */
   onConfirmed: () => void = () => undefined;
 
   constructor(
@@ -152,8 +152,8 @@ export class SignupsService {
 
   /**
    * Confirms by the emailed token. The first valid use starts setting up; a
-   * repeat changes nothing and answers the current state (AS-7). Unknown,
-   * expired and lapsed are one answer (R-611).
+   * repeat changes nothing and answers the current state. Unknown,
+   * expired and lapsed are one answer.
    */
   async confirm(token: string): Promise<SignupState> {
     const state = await this.transaction.system(async (em) => {

@@ -1,7 +1,7 @@
 import { IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import { Trim } from '../../common/validators/trim';
 
-/** A price as the contracts carry it: up to ten digits and two decimals, as a string. */
+/** A price as the API carries it: up to ten digits and two decimals, as a string. */
 export const PRICE = /^\d{1,10}(\.\d{1,2})?$/;
 
 export class CreatePlanDto {

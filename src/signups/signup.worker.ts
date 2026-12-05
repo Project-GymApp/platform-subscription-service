@@ -18,10 +18,10 @@ import { SignUp } from './entities/sign-up.entity';
 import { SignupsService } from './signups.service';
 
 /**
- * Carries a confirmed sign-up through its five steps (research R-604):
+ * Carries a confirmed sign-up through its five steps:
  *
  *   NONE -> TENANT_CREATED -> OWNER_CREATED -> ACCESS_CREATED -> SUBSCRIBED -> DONE
- *           C27             C31              C32              here          C28
+ *          Organization     People           Auth            here       Organization
  *
  * One call per step, never inside a transaction; the step is recorded in its
  * own transaction after the call returns, so an interruption resumes from the
@@ -229,7 +229,7 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
   private async wait(row: Row): Promise<void> {
     const secs = BACKOFF_S[Math.min(row.attempts, BACKOFF_S.length - 1)];
     const jittered = secs * (0.8 + Math.random() * 0.4);
-    // updated_at is NOT touched: a sign-up that cannot advance must look stuck (FR-008).
+    // updated_at is NOT touched: a sign-up that cannot advance must look stuck.
     await this.transaction.system((em) =>
       em
         .createQueryBuilder()

@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 
 /**
- * What Organization's C28 answers when the gym has no active subscription: the same body as
+ * What Organization answers to completing a gym when the gym has no active subscription: the same body as
  * `ApiException.subscriptionMissing()` there (tests/contract/organization-completion.spec.ts holds the two together).
  */
 export const SUBSCRIPTION_MISSING = {
@@ -24,8 +24,8 @@ export interface Seen {
 }
 
 /**
- * Stand-ins for Organization (C27-C30, C7), People (C31) and Auth (C32): three
- * servers with the state those owners keep, idempotent as the contracts say.
+ * Stand-ins for Organization, People and Auth: three servers with the state
+ * those owners keep, idempotent as the real ones.
  * `down` makes a peer answer 503; `refuse` makes the next call to a path answer
  * a given status. `calls` records every request.
  */
@@ -42,9 +42,9 @@ export class FakePeers {
   readonly suspensions = new Map<string, Set<string>>();
   /** Slugs Organization says are taken or reserved, without a gym. */
   readonly reserved = new Set<string>();
-  /** Gyms that exist as far as C7 is concerned. */
+  /** Gyms that exist as far as Organization's status check is concerned. */
   readonly known = new Set<string>();
-  /** Gyms for which the stand-in refuses to complete, as Organization does without an active subscription (C28). */
+  /** Gyms for which the stand-in refuses to complete, as Organization does without an active subscription. */
   readonly unsubscribed = new Set<string>();
   private readonly servers = new Map<Peer, { server: Server; url: string }>();
 

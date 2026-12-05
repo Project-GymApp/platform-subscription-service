@@ -5,7 +5,7 @@ import { SlugCheckDto } from '../../src/clients/dto/slug-check.dto';
 import { problemSlug } from '../../src/clients/http';
 import { parseAs } from '../../src/common/validation/parse-as';
 
-/** Peer answers are read through their DTOs (011 FR-015); a malformed one never reads as success. */
+/** Peer answers are read through their DTOs; a malformed one never reads as success. */
 describe('peer answers', () => {
   it('reads well-formed answers', () => {
     expect(parseAs(CreatedGymDto, { tenantId: 't-1', extra: 1 }).tenantId).toBe('t-1');

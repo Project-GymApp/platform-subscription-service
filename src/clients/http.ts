@@ -4,7 +4,7 @@ import type { Answer } from './interfaces/answer.interface';
 import { ProblemDto } from './dto/problem.dto';
 
 /**
- * Classifying a peer's status for the sign-up worker (plan R-604, R-606):
+ * Classifying a peer's status for the sign-up worker:
  *
  *  - `ok`        2xx
  *  - `refused`   a 4xx: the owner answered and said no. For good, except 408 and 429.

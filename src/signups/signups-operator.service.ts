@@ -12,7 +12,7 @@ import { SignUp } from './entities/sign-up.entity';
 const STUCK = "(s.state = 'SETTING_UP' AND s.updated_at < now() - make_interval(mins => :stuckAfter))";
 
 /**
- * Virtue sees sign-ups by state and resumes a stuck or failed one (FR-008).
+ * Virtue sees sign-ups by state and resumes a stuck or failed one.
  * Never shows the confirmation hash, nor owner fields already dropped.
  */
 @Injectable()

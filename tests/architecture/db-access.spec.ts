@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 /**
- * Isolation-pattern piece 3 under TypeORM (research R-702, R-705): outside
+ * Outside
  * src/database/ nothing can reach the database except through the
  * EntityManager that TenantTransaction hands to a unit of work.
  */
@@ -19,7 +19,7 @@ const all = files(SRC).map((p) => ({ path: relative(SRC, p).split(sep).join('/')
 const outside = all.filter((f) => !f.path.startsWith('database/'));
 const named = (re: RegExp, set = outside) => set.filter((f) => re.test(f.text)).map((f) => f.path).sort();
 
-/** Files allowed to write SQL by hand, each call commented with why (R-705). */
+/** Files allowed to write SQL by hand, each call commented with why. */
 const RAW_SQL: string[] = [
   'rate-limit/rate-limit.service.ts',
 ];

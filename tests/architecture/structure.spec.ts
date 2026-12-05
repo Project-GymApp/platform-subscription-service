@@ -2,8 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 /**
- * Constitution v1.6.0 rule 4 and specs/011 contracts/service-template.md as
- * code (research R-709): one building block per file, and DTOs, entities and
+ * One building block per file, and DTOs, entities and
  * exported types each in their own folder.
  */
 const SRC = join(__dirname, '..', '..', 'src');

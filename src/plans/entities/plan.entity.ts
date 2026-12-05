@@ -2,7 +2,7 @@ import { Column, Entity, PrimaryColumn } from 'typeorm';
 
 /**
  * `plans` (migration 002): Virtue's catalog, belonging to no gym. Prices stay
- * the driver's strings ("19.90"), as the contracts carry them.
+ * the driver's strings ("19.90"), as the API carries them.
  */
 @Entity('plans')
 export class Plan {

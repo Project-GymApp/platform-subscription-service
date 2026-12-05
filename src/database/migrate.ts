@@ -6,7 +6,7 @@ import { migrations } from './migrations';
 /**
  * Applies the TypeORM migrations in `migrations/` as the owner role, each in
  * its own transaction, recording them in TypeORM's `migrations` table
- * (research R-706). Forward only.
+ * Forward only.
  *
  * The application role's password reaches migration 001 as a bound parameter
  * of a transaction-local setting - never spliced into SQL.

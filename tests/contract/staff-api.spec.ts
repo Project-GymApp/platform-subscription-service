@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { plan, signUp } from '../support/fixtures';
 import { RunningService } from '../support/service';
 
-/** contracts/staff-api.md, row by row: shapes, statuses and problem types. */
+/** The staff API, route by route: shapes, statuses and problem types. */
 describe('contract: staff API', () => {
   let svc: RunningService;
   let basic: { id: string; name: string };

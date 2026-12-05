@@ -3,7 +3,7 @@ import { plan, signupBody, tokenFor } from '../support/fixtures';
 import { RunningService } from '../support/service';
 import { waitFor } from '../support/wait';
 
-/** contracts/events.md, *Delivery requests*: both SIGNUP_* envelopes and what the outbox keeps. */
+/** Delivery requests: both SIGNUP_* envelopes and what the outbox keeps. */
 describe('contract: pre-tenant delivery requests (C20)', () => {
   let svc: RunningService;
   let planId: string;

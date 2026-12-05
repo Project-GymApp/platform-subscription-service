@@ -8,9 +8,9 @@ import { ApiError } from '../errors/api-error';
 import type { Session } from '../interfaces/session.interface';
 
 /**
- * Staff sessions (001 tokens.md). The gym comes from the verified token's
+ * Staff sessions. The gym comes from the verified token's
  * `tenant` claim and nowhere else. A token carrying `token_use` is a service
- * token, never a session (001 C21), and is refused.
+ * token, never a session, and is refused.
  */
 @Injectable()
 export class SessionGuard implements CanActivate {

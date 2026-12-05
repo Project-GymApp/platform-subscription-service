@@ -7,8 +7,8 @@ import { RunningService } from '../support/service';
 import { waitFor } from '../support/wait';
 
 /**
- * Both sides of C28 test the same body: Organization refuses to complete a gym without an active
- * subscription with `422 subscription-missing` (FR-019, US4 AS-3). The stand-in used by every other suite here
+ * Both sides of completing a gym test the same body: Organization refuses to complete a gym without an active
+ * subscription with `422 subscription-missing`. The stand-in used by every other suite here
  * answers exactly that, and this service treats it as a refusal of the sign-up, never as something to retry.
  */
 const ORG = process.env.ORGANIZATION_REPO ?? resolve(__dirname, '..', '..', '..', 'organization-service');

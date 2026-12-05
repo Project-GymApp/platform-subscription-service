@@ -1,4 +1,4 @@
-/** 001's error shape: a fixed slug and title per refusal; nothing from the request is echoed. */
+/** The platform's error shape: a fixed slug and title per refusal; nothing from the request is echoed. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -6,7 +6,7 @@ export class ApiError extends Error {
     readonly title: string,
     readonly detail?: string,
     readonly fields: readonly string[] = [],
-    /** Figures the caller needs to act, e.g. the new total (research R-415). Never request values. */
+    /** Figures the caller needs to act, e.g. the new total. Never request values. */
     readonly extra: Record<string, unknown> = {},
     readonly retryAfterS?: number,
   ) {
@@ -39,7 +39,7 @@ export class ApiError extends Error {
     return new ApiError(422, slug, title);
   }
 
-  /** The If-Match version is stale: someone changed it first (research R-311). */
+  /** The If-Match version is stale: someone changed it first. */
   static preconditionFailed(): ApiError {
     return new ApiError(412, 'version-mismatch', 'Changed since it was read');
   }
@@ -48,12 +48,12 @@ export class ApiError extends Error {
     return new ApiError(428, 'if-match-required', 'If-Match is required');
   }
 
-  /** Rate limited (FR-007). `retryAfterS` is also sent as `Retry-After`. */
+  /** `retryAfterS` is also sent as `Retry-After`. */
   static tooManyRequests(retryAfterS: number): ApiError {
     return new ApiError(429, 'rate-limited', 'Too many requests', undefined, [], {}, retryAfterS);
   }
 
-  /** Gone for good: one answer for unknown, expired and lapsed (R-611). */
+  /** Gone for good: one answer for unknown, expired and lapsed. */
   static gone(slug: string, title: string): ApiError {
     return new ApiError(410, slug, title);
   }

@@ -1,4 +1,4 @@
-/** A gym's subscription as the staff and operator surfaces show it (contracts/staff-api.md). */
+/** A gym's subscription as the staff and operator surfaces show it. */
 export interface SubscriptionView {
   readonly state: string;
   readonly plan: { readonly id: string; readonly name: string; readonly description: string };

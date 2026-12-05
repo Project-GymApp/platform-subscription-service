@@ -19,28 +19,28 @@ export class AppConfig {
   @IsUrl() MIGRATION_DATABASE_URL!: string;
   @IsString() @MinLength(1) BROKER_URL!: string;
 
-  // --- Staff sessions and service tokens verified against Auth's key set; this service's own C21 tokens.
+  // --- Staff sessions and service tokens verified against Auth's key set; this service's own service tokens.
   @IsUrl() AUTH_JWKS_URL!: string;
   @IsUrl() AUTH_TOKEN_URL!: string;
   @IsString() @MinLength(1) PLATFORM_SUBSCRIPTION_KEY_FILE!: string;
   @IsString() @MinLength(1) PLATFORM_SUBSCRIPTION_KEY_ID!: string;
 
-  // --- What this service calls (contracts/calls.md).
+  // --- What this service calls.
   @IsUrl() ORGANIZATION_BASE_URL!: string;
   @IsUrl() PEOPLE_BASE_URL!: string;
   @IsUrl() AUTH_BASE_URL!: string;
 
-  // --- Operator surface (002-004 pattern): one static credential.
+  // --- Operator surface: one static credential.
   @IsString() @MinLength(24) OPERATOR_CREDENTIAL!: string;
 
-  // --- Secrets at rest. DELIVERY_ENCRYPTION_KEY: 32 bytes, base64 (research R-610).
+  // --- Secrets at rest. DELIVERY_ENCRYPTION_KEY: 32 bytes, base64.
   @IsString() @MinLength(44) DELIVERY_ENCRYPTION_KEY!: string;
   @IsString() @MinLength(16) RATE_LIMIT_KEY!: string;
 
   // --- Sign-up.
   @IsString() @MinLength(1) TERMS_VERSION!: string;
   @IsUrl() TERMS_URL!: string;
-  /** JSON array of { currency, timezone, label }: what the form offers (R-612). */
+  /** JSON array of { currency, timezone, label }: what the form offers. */
   @IsString() @MinLength(2) COUNTRY_SETTINGS = '[{"currency":"COP","timezone":"America/Bogota","label":"Colombia"}]';
   @IsString() @MinLength(1) OWNER_POSITION = 'Administrador';
   @PositiveInt() SIGNUP_TTL_HOURS = 24;

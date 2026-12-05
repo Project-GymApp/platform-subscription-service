@@ -13,10 +13,10 @@ import { SubscriptionsService } from './subscriptions.service';
 import { requirePlan, viewOf } from './subscriptions.mapper';
 
 /**
- * Virtue's own changes to a gym's subscription (contracts/operator-api.md):
+ * Virtue's own changes to a gym's subscription:
  * attach one to a gym that has none, move any, restore a cancelled one. The gym
  * is named in the path; no gym is created by naming one - attach checks it
- * exists with Organization (C7).
+ * exists with Organization.
  */
 @Controller('operator/v1/tenants/:tenantId/subscription')
 @OperatorOnly()
@@ -39,7 +39,7 @@ export class OperatorSubscriptionController {
   async attach(@Param('tenantId', new ParseUUIDPipe()) tenantId: string, @Body() dto: AttachDto, @Res({ passthrough: true }) res: Response) {
     const existing = await this.subscriptions.get(tenantId);
     if (!existing) {
-      // A typo must not create a subscription for nothing (R-618).
+      // A typo must not create a subscription for nothing.
       const gym = requireAnswer(await this.organization.tenantStatus(tenantId));
       if (gym.outcome !== 'ok') throw ApiError.notFound();
     }

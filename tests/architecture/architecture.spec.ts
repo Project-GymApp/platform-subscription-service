@@ -2,9 +2,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 /**
- * Rules held as code (research R-602, R-607, R-608): no DELETE anywhere; the
+ * Rules held as code: no DELETE anywhere; the
  * five tables and no more; peers reached only through src/clients; and no
- * outbound call while a transaction is open (001 FR-242). Where `system()` and
+ * outbound call while a transaction is open. Where `system()` and
  * `platform()` may be used is held by db-access.spec.ts.
  */
 const SRC = join(__dirname, '..', '..', 'src');

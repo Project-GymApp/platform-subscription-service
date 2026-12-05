@@ -5,7 +5,6 @@ import { ListSignupsDto } from './dto/list-signups.dto';
 import { SignupWorker } from './signup.worker';
 import { SignupsOperatorService } from './signups-operator.service';
 
-/** Sign-ups on the operator port (contracts/operator-api.md, Sign-ups). */
 @Controller('operator/v1/signups')
 @OperatorOnly()
 export class OperatorSignupsController {
@@ -26,7 +25,6 @@ export class OperatorSignupsController {
     return found;
   }
 
-  /** A failed or stuck sign-up tries again from the step it reached, now. */
   @Post(':id/resume')
   @HttpCode(200)
   async resume(@Param('id', new ParseUUIDPipe()) id: string) {

@@ -5,7 +5,7 @@ import { NOTIFICATION_EXCHANGE, SUBSCRIPTION_EXCHANGE } from './topology';
 
 /**
  * Publishes only. `start()` never throws: the service starts and serves with the
- * broker down, and events wait in the outbox (FR-041). A drop schedules a
+ * broker down, and events wait in the outbox. A drop schedules a
  * reconnect. A publish resolves only on the broker's confirm.
  */
 export class Broker {

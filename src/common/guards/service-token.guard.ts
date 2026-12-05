@@ -7,7 +7,7 @@ import { SCOPE } from '../decorators/requires-scope.decorator';
 import { ApiError } from '../errors/api-error';
 
 /**
- * A C21 service token (001 service-tokens.md, *Verifying it*): RS256 against
+ * A service token: RS256 against
  * Auth's key set, `iss virtue-auth`, `typ svc+jwt`, `token_use service`,
  * `aud platform-subscription`, not expired (30 s skew) - any failure `401`;
  * then the contract's scope - `403`. The token names no gym: the gym is in the

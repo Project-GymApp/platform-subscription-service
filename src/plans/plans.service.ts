@@ -26,9 +26,9 @@ function toPlan(p: Plan): PlanView {
 export const nameKey = (name: string): string => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
 /**
- * Virtue's plan catalog (FR-009-FR-011). Plans belong to no gym, so they are
+ * Virtue's plan catalog. Plans belong to no gym, so they are
  * read and written outside any gym's context; only the operator surface writes
- * them (FR-020). Never deleted: withdrawn, and offered again.
+ * them. Never deleted: withdrawn, and offered again.
  */
 @Injectable()
 export class PlansService {

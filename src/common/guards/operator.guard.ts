@@ -9,7 +9,7 @@ import type { AppConfig } from '../../config/app-config';
  * Virtue's own surface (port 9089): the static operator credential, compared
  * in constant time, and NOTHING else. A request carrying an Authorization
  * header is refused whatever it holds - a staff session never reaches this
- * port's routes (as 002 FR-052).
+ * port's routes.
  */
 @Injectable()
 export class OperatorGuard implements CanActivate {

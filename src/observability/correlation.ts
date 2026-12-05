@@ -4,7 +4,7 @@ import type { NextFunction, Request, Response } from 'express';
 import type { RequestContext } from './interfaces/request-context.interface';
 
 /**
- * W3C trace context, carried per request (FR-091, Constitution X).
+ * W3C trace context, carried per request.
  *
  * An incoming `traceparent` is adopted when well formed, otherwise one is
  * created. The trace id is the correlation id in every log line, is forwarded

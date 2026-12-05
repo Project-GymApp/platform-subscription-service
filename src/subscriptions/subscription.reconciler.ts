@@ -6,14 +6,14 @@ import { Subscription } from './entities/subscription.entity';
 import { SubscriptionsService } from './subscriptions.service';
 
 /**
- * Makes Organization agree with the subscription (research R-607): a
+ * Makes Organization agree with the subscription: a
  * `CANCELLED` subscription has its gym suspended by cause `SUBSCRIPTION`, an
  * `ACTIVE` one has that cause lifted - and only that cause, so a suspension
- * Virtue applied for another reason survives a restore (FR-014).
+ * Virtue applied for another reason survives a restore.
  *
  * The need is written in the subscription row (`gym_suspension` differing from
  * `state`) in the same transaction as the change, so it survives anything; this
- * only delivers it. Idempotent: Organization's C29 answers 204 either way.
+ * only delivers it. Idempotent: Organization answers 204 either way.
  * A gym Organization does not know (404) cannot be fixed by retrying and is
  * logged, not looped on.
  */

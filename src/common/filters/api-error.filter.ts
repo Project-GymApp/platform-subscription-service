@@ -5,7 +5,7 @@ import { Logger, errorCode } from '../../observability/logging';
 import { ApiError } from '../errors/api-error';
 
 /**
- * 001's error shape for every response that is not a success. Nothing from the
+ * The platform's error shape for every response that is not a success. Nothing from the
  * request is echoed: only ApiError's fixed text, or a generic title per status,
  * reaches a response.
  */

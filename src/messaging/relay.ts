@@ -10,7 +10,7 @@ import type { DeliveryPayload } from './interfaces/delivery-payload.interface';
 import { NOTIFICATION_EXCHANGE, SEND_ROUTING_KEY, SUBSCRIPTION_EXCHANGE } from './topology';
 
 /**
- * Drains the outbox to the broker (research R-616, R-610). Events go in
+ * Drains the outbox to the broker. Events go in
  * occurrence order and are marked published only after the broker confirms;
  * at-least-once, so consumers deduplicate on eventId; a failure stops the pass
  * to keep order. A delivery request is decrypted, published with `expiration`
@@ -91,7 +91,7 @@ export class Relay {
     const payload = JSON.parse(
       this.cipher.open({ ciphertext: row.payloadEncrypted!, iv: row.iv!, authTag: row.authTag! }, row.id),
     ) as DeliveryPayload;
-    // 005 C20: eventId is the row id; tenantId is null for the two SIGNUP_* types only.
+    // eventId is the row id; tenantId is null for the two SIGNUP_* types only.
     const envelope = {
       eventId: row.id,
       eventType: 'notification.message.send',

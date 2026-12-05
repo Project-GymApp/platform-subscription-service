@@ -10,11 +10,11 @@ const FIRST_RETRY_MS = 1000;
 const MAX_RETRY_MS = 30_000;
 
 /**
- * Owns the data source's lifetime (research R-703). The service starts with its
+ * Owns the data source's lifetime. The service starts with its
  * database down: one attempt is made before the listeners open, and if it fails
  * the attempts continue in the background, backing off to 30 s, until the
  * database answers. Readiness reports it down meanwhile. Once connected, a
- * database restart is the pool's business, as before. The data source closes
+ * database restart is the pool's business. The data source closes
  * after every `onModuleDestroy`, so the relay, the worker, the sweeper and
  * the reconciler have stopped first.
  *

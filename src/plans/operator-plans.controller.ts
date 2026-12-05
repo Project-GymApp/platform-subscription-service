@@ -6,7 +6,7 @@ import { PatchPlanDto } from './dto/patch-plan.dto';
 import type { PlanView } from './interfaces/plan-view.interface';
 import { PlansService } from './plans.service';
 
-/** Virtue's plan catalog on the operator port (contracts/operator-api.md, Plans). There is no DELETE. */
+/** Virtue's plan catalog on the operator port. There is no DELETE. */
 @Controller('operator/v1/plans')
 @OperatorOnly()
 export class OperatorPlansController {

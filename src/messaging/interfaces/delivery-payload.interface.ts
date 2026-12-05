@@ -1,4 +1,4 @@
-/** The two pre-tenant message types (research R-610, 005 C20 amendment). */
+/** The two message types sent before a gym exists. */
 export type SignupMessage = 'SIGNUP_CONFIRMATION' | 'SIGNUP_FAILED';
 
 export interface DeliveryPayload {

@@ -7,8 +7,7 @@ import { SLUG, SignupDto } from './dto/signup.dto';
 import { SignupsService } from './signups.service';
 
 /**
- * The public sign-up surface (contracts/public-api.md; Constitution v1.5.0, the
- * second public surface). No session, no token, every route rate limited. It
+ * The public sign-up surface. No session, no token, every route rate limited. It
  * reveals nothing about any person and never confirms or denies an email
  * address: a well-formed submit answers the same whoever the address belongs to.
  * The one fact about any gym it discloses is whether a short code is taken.

@@ -3,7 +3,7 @@ import { snakeCase } from 'typeorm/util/StringUtils';
 
 /**
  * Maps `endsAt` to `ends_at`, so entities match the migrations' column names
- * without a `name:` on every column (research R-704). An explicit name wins.
+ * without a `name:` on every column. An explicit name wins.
  * Entities always name their table, so only columns need mapping.
  */
 export class SnakeNamingStrategy extends DefaultNamingStrategy {

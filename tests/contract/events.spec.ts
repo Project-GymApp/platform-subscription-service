@@ -3,7 +3,7 @@ import { plan, signUp } from '../support/fixtures';
 import { RunningService } from '../support/service';
 import { waitFor } from '../support/wait';
 
-/** contracts/events.md, *Events*: full envelope, exactly the listed payload, one event per change. */
+/** Events: full envelope, exactly the listed payload, one event per change. */
 describe('contract: subscription events (exchange subscription)', () => {
   let svc: RunningService;
   let basic: string;

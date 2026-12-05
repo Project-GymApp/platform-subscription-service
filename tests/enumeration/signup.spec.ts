@@ -1,7 +1,7 @@
 import { plan, signUp, signupBody } from '../support/fixtures';
 import { RunningService } from '../support/service';
 
-/** FR-007, SC-006: the public surface never says whether an address already owns a gym. */
+/** The public surface never says whether an address already owns a gym. */
 describe('public enumeration', () => {
   let svc: RunningService;
   let planId: string;

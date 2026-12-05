@@ -7,7 +7,6 @@ import { PeerCaller } from './peer-caller.service';
 import { PeopleClient } from './people.client';
 import { ServiceTokenClient } from './service-token.client';
 
-/** Clients of peer services, built once in the core. */
 @Module({
   imports: [HttpModule, ObservabilityModule],
   providers: [ServiceTokenClient, PeerCaller, OrganizationClient, PeopleClient, AuthClient],
