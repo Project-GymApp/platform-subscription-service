@@ -6,7 +6,7 @@ import { loadConfig } from './config/app-config';
 import { DatabaseModule } from './database/database.module';
 import { MessagingModule } from './messaging/messaging.module';
 import { ObservabilityModule } from './observability/observability.module';
-import { PlansService } from './plans/plans';
+import { PlansService } from './plans/plans.service';
 import { Limits } from './ratelimit/limits';
 import { Keys } from './security/keys.service';
 import { SignupsService } from './signups/signups';

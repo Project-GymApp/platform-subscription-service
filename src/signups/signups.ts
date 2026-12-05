@@ -9,7 +9,8 @@ import { type Tx, asSystem } from '../database/db';
 import { OutboxCipher } from '../messaging/cipher';
 import { requestDelivery } from '../messaging/outbox';
 import { Metrics } from '../observability/metrics';
-import { type Plan, PlansService } from '../plans/plans';
+import type { Plan } from '../plans/interfaces/plan.interface';
+import { PlansService } from '../plans/plans.service';
 import { Limits } from '../ratelimit/limits';
 
 /**

@@ -1,28 +1,10 @@
-import { Body, Controller, Get, HttpCode, Module, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
-import { Type } from 'class-transformer';
-import { IsObject, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error';
-import { Trim } from '../common/validators/trim';
 import { OperatorOnly } from '../common/decorators/operator-only.decorator';
-import { type Plan, PlansService } from './plans';
-
-const PRICE = /^\d{1,10}(\.\d{1,2})?$/;
-
-class CreatePlanDto {
-  @Trim() @IsString() @Length(1, 80) name!: string;
-  @IsOptional() @IsString() @MaxLength(2000) description?: string;
-  @Matches(PRICE) monthlyPrice!: string;
-  @Matches(PRICE) yearlyPrice!: string;
-  @Matches(/^[A-Z]{3}$/) currency!: string;
-}
-
-class PatchPlanDto {
-  @IsOptional() @IsString() @MaxLength(2000) description?: string;
-  @IsOptional() @Matches(PRICE) monthlyPrice?: string;
-  @IsOptional() @Matches(PRICE) yearlyPrice?: string;
-  @IsOptional() @Matches(/^[A-Z]{3}$/) currency?: string;
-  @IsOptional() @IsObject() @Type(() => Object) entitlements?: Record<string, unknown>;
-}
+import { CreatePlanDto } from './dto/create-plan.dto';
+import { PatchPlanDto } from './dto/patch-plan.dto';
+import type { Plan } from './interfaces/plan.interface';
+import { PlansService } from './plans.service';
 
 /** Virtue's plan catalog on the operator port (contracts/operator-api.md, Plans). There is no DELETE. */
 @Controller('operator/v1/plans')
@@ -65,5 +47,3 @@ export class OperatorPlansController {
   }
 }
 
-@Module({ controllers: [OperatorPlansController] })
-export class OperatorPlansModule {}

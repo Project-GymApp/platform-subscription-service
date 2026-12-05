@@ -65,7 +65,7 @@ describe('architecture', () => {
 
   it('uses asSystem only for tenantless tables and workers', () => {
     const users = sources.filter(({ path, text }) => path !== 'database/db.ts' && /\basSystem\(/.test(text)).map((s) => s.path).sort();
-    expect(users).toEqual(['messaging/relay.ts', 'plans/plans.ts', 'signups/signups.ts', 'signups/sweeper.ts', 'signups/worker.ts']);
+    expect(users).toEqual(['messaging/relay.ts', 'plans/plans.service.ts', 'signups/signups.ts', 'signups/sweeper.ts', 'signups/worker.ts']);
   });
 
   it('reaches other services only through src/clients', () => {

@@ -2,22 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error';
 import { type Tx, asSystem } from '../database/db';
-
-/**
- * Virtue's plan catalog (FR-009-FR-011). Plans belong to no gym, so they are
- * read and written outside any gym's context; only the operator surface writes
- * them (FR-020). Never deleted: withdrawn, and offered again.
- */
-export interface Plan {
-  readonly id: string;
-  readonly name: string;
-  readonly description: string;
-  readonly monthlyPrice: string;
-  readonly yearlyPrice: string;
-  readonly currency: string;
-  readonly entitlements: Record<string, unknown>;
-  readonly status: 'OFFERED' | 'WITHDRAWN';
-}
+import type { CreatePlanDto } from './dto/create-plan.dto';
+import type { PatchPlanDto } from './dto/patch-plan.dto';
+import type { Plan } from './interfaces/plan.interface';
 
 interface PlanRow {
   id: string;
@@ -32,7 +19,7 @@ interface PlanRow {
 
 const COLUMNS = 'id, name, description, monthly_price, yearly_price, currency, entitlements, status';
 
-export function toPlan(r: PlanRow): Plan {
+function toPlan(r: PlanRow): Plan {
   return {
     id: r.id,
     name: r.name,
@@ -47,25 +34,14 @@ export function toPlan(r: PlanRow): Plan {
 
 export const nameKey = (name: string): string => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
-export interface NewPlan {
-  readonly name: string;
-  readonly description?: string;
-  readonly monthlyPrice: string;
-  readonly yearlyPrice: string;
-  readonly currency: string;
-}
-
-export interface PlanPatch {
-  readonly description?: string;
-  readonly monthlyPrice?: string;
-  readonly yearlyPrice?: string;
-  readonly currency?: string;
-  readonly entitlements?: Record<string, unknown>;
-}
-
+/**
+ * Virtue's plan catalog (FR-009-FR-011). Plans belong to no gym, so they are
+ * read and written outside any gym's context; only the operator surface writes
+ * them (FR-020). Never deleted: withdrawn, and offered again.
+ */
 @Injectable()
 export class PlansService {
-  async create(input: NewPlan): Promise<Plan> {
+  async create(input: CreatePlanDto): Promise<Plan> {
     const name = input.name.trim();
     try {
       return await asSystem(async (tx) => {
@@ -82,7 +58,7 @@ export class PlansService {
     }
   }
 
-  async update(id: string, patch: PlanPatch): Promise<Plan> {
+  async update(id: string, patch: PatchPlanDto): Promise<Plan> {
     return asSystem(async (tx) => {
       const { rows } = await tx.query<PlanRow>(
         `UPDATE plans SET

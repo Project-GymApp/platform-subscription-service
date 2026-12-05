@@ -4,7 +4,8 @@ import { ApiError } from '../common/errors/api-error';
 import { type Tx, withTenant } from '../database/db';
 import { announce } from '../messaging/outbox';
 import { Metrics } from '../observability/metrics';
-import { type Plan, PlansService } from '../plans/plans';
+import type { Plan } from '../plans/interfaces/plan.interface';
+import { PlansService } from '../plans/plans.service';
 
 /**
  * One subscription per gym, and its history (FR-012-FR-016). Every operation

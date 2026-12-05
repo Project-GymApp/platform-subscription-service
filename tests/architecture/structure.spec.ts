@@ -31,8 +31,6 @@ const PENDING: string[] = [
   'database/db.ts',
   'messaging/cipher.ts',
   'messaging/outbox.ts',
-  'plans/operator-plans.controller.ts',
-  'plans/plans.ts',
   'signups/operator.controller.ts',
   'signups/public.controller.ts',
   'signups/signups.ts',

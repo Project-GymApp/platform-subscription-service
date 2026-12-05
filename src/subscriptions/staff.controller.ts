@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Module, Post, Put, Req } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error';
-import { PlansService } from '../plans/plans';
+import { PlansService } from '../plans/plans.service';
 import type { AuthenticatedRequest } from '../common/interfaces/session.interface';
 import { RequiresPermission } from '../common/decorators/requires-permission.decorator';
 import { SUBSCRIPTION_MANAGE, SUBSCRIPTION_READ } from '../security/permissions';

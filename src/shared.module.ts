@@ -2,7 +2,7 @@ import { type DynamicModule, type INestApplicationContext, Module } from '@nestj
 import { ConfigService } from '@nestjs/config';
 import { Peers } from './clients/peers';
 import { Metrics } from './observability/metrics';
-import { PlansService } from './plans/plans';
+import { PlansService } from './plans/plans.service';
 import { Limits } from './ratelimit/limits';
 import { Keys } from './security/keys.service';
 import { SignupsService } from './signups/signups';

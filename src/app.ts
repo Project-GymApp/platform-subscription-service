@@ -9,7 +9,7 @@ import { SharedModule } from './shared.module';
 import type { Listeners } from './common/interfaces/listeners.interface';
 import { HealthModule } from './health/health.module';
 import { correlationMiddleware } from './observability/correlation';
-import { OperatorPlansModule } from './plans/operator-plans.controller';
+import { OperatorPlansModule } from './plans/operator-plans.module';
 import { OperatorSignupsModule } from './signups/operator.controller';
 import { PublicSignupModule } from './signups/public.controller';
 import { EntitlementsModule } from './subscriptions/entitlements.controller';

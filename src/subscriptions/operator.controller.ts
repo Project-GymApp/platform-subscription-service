@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import { Peers } from '../clients/peers';
 import { requireAnswer } from '../clients/http';
 import { ApiError } from '../common/errors/api-error';
-import { PlansService } from '../plans/plans';
+import { PlansService } from '../plans/plans.service';
 import { OperatorOnly } from '../common/decorators/operator-only.decorator';
 import { AttachDto, ChangePlanDto, RestoreDto } from './dto';
 import { Reconciler } from './reconciler';

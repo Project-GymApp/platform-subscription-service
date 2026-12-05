@@ -1,5 +1,5 @@
 import { Controller, Get, Module, Param, ParseUUIDPipe } from '@nestjs/common';
-import { PlansService } from '../plans/plans';
+import { PlansService } from '../plans/plans.service';
 import { RequiresScope } from '../common/decorators/requires-scope.decorator';
 import { SubscriptionsService } from './subscriptions';
 

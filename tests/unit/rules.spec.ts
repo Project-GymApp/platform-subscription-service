@@ -1,5 +1,5 @@
 import { loadConfig, countrySettings } from '../../src/config/app-config';
-import { nameKey } from '../../src/plans/plans';
+import { nameKey } from '../../src/plans/plans.service';
 import { slugKey } from '../../src/signups/signups';
 
 const ENV = {

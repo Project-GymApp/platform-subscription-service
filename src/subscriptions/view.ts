@@ -1,5 +1,5 @@
 import { ApiError } from '../common/errors/api-error';
-import type { Plan } from '../plans/plans';
+import type { Plan } from '../plans/interfaces/plan.interface';
 import { type Subscription, priceFor } from './subscriptions';
 
 /** A gym's subscription as the staff and operator surfaces show it (contracts/staff-api.md). */
