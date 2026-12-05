@@ -8,7 +8,7 @@ import { OutboxCipher } from '../messaging/cipher';
 import { requestDelivery } from '../messaging/outbox';
 import { Logger, errorCode } from '../observability/logging';
 import { Metrics } from '../observability/metrics';
-import { SubscriptionsService } from '../subscriptions/subscriptions';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { SignupsService } from './signups.service';
 
 /**

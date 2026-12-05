@@ -7,8 +7,8 @@ import { Limits } from './ratelimit/limits';
 import { Keys } from './security/keys.service';
 import { SignupsService } from './signups/signups.service';
 import { SignupWorker } from './signups/signup.worker';
-import { Reconciler } from './subscriptions/reconciler';
-import { SubscriptionsService } from './subscriptions/subscriptions';
+import { Reconciler } from './subscriptions/subscription.reconciler';
+import { SubscriptionsService } from './subscriptions/subscriptions.service';
 
 /** What feature modules may inject from the core. */
 const SHARED = [ConfigService, Metrics, Keys, Peers, PlansService, SubscriptionsService, Reconciler, Limits, SignupsService, SignupWorker];

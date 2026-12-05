@@ -1,14 +1,16 @@
-import { Body, Controller, Get, HttpCode, Module, Param, ParseUUIDPipe, Post, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { Peers } from '../clients/peers';
 import { requireAnswer } from '../clients/http';
 import { ApiError } from '../common/errors/api-error';
 import { PlansService } from '../plans/plans.service';
 import { OperatorOnly } from '../common/decorators/operator-only.decorator';
-import { AttachDto, ChangePlanDto, RestoreDto } from './dto';
-import { Reconciler } from './reconciler';
-import { SubscriptionsService } from './subscriptions';
-import { requirePlan, viewOf } from './view';
+import { AttachDto } from './dto/attach.dto';
+import { ChangePlanDto } from './dto/change-plan.dto';
+import { RestoreDto } from './dto/restore.dto';
+import { Reconciler } from './subscription.reconciler';
+import { SubscriptionsService } from './subscriptions.service';
+import { requirePlan, viewOf } from './subscriptions.mapper';
 
 /**
  * Virtue's own changes to a gym's subscription (contracts/operator-api.md):
@@ -61,5 +63,3 @@ export class OperatorSubscriptionController {
   }
 }
 
-@Module({ controllers: [OperatorSubscriptionController] })
-export class OperatorSubscriptionModule {}

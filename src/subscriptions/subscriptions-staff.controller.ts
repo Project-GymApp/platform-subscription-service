@@ -1,13 +1,14 @@
-import { Body, Controller, Get, HttpCode, Module, Post, Put, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Put, Req } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error';
 import { PlansService } from '../plans/plans.service';
 import type { AuthenticatedRequest } from '../common/interfaces/session.interface';
 import { RequiresPermission } from '../common/decorators/requires-permission.decorator';
 import { SUBSCRIPTION_MANAGE, SUBSCRIPTION_READ } from '../security/permissions';
-import { CancelDto, ChangePlanDto } from './dto';
-import { Reconciler } from './reconciler';
-import { SubscriptionsService } from './subscriptions';
-import { publicPlan, requirePlan, viewOf } from './view';
+import { CancelDto } from './dto/cancel.dto';
+import { ChangePlanDto } from './dto/change-plan.dto';
+import { Reconciler } from './subscription.reconciler';
+import { SubscriptionsService } from './subscriptions.service';
+import { publicPlan, requirePlan, viewOf } from './subscriptions.mapper';
 
 /**
  * A gym's own subscription (contracts/staff-api.md). The gym is the session's
@@ -52,5 +53,3 @@ export class StaffSubscriptionController {
   }
 }
 
-@Module({ controllers: [StaffSubscriptionController] })
-export class StaffSubscriptionModule {}

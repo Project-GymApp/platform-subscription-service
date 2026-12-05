@@ -1,7 +1,7 @@
 import { asOwner } from '../support/db';
 import { plan, signUp } from '../support/fixtures';
 import { RunningService } from '../support/service';
-import { Reconciler } from '../../src/subscriptions/reconciler';
+import { Reconciler } from '../../src/subscriptions/subscription.reconciler';
 import { waitFor } from '../support/wait';
 
 describe('reconciler (R-607)', () => {

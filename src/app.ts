@@ -12,9 +12,8 @@ import { correlationMiddleware } from './observability/correlation';
 import { OperatorPlansModule } from './plans/operator-plans.module';
 import { OperatorSignupsModule } from './signups/signups-operator.module';
 import { PublicSignupModule } from './signups/signups-public.module';
-import { EntitlementsModule } from './subscriptions/entitlements.controller';
-import { OperatorSubscriptionModule } from './subscriptions/operator.controller';
-import { StaffSubscriptionModule } from './subscriptions/staff.controller';
+import { OperatorSubscriptionModule } from './subscriptions/subscriptions-operator.module';
+import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 
 /**
  * Three listeners over the one core:
@@ -24,7 +23,7 @@ import { StaffSubscriptionModule } from './subscriptions/staff.controller';
  * - 8189  health and metrics
  * - 9089  `/operator/v1` (static credential; refuses any Authorization header)
  */
-export const API_MODULES: Type[] = [PublicSignupModule, StaffSubscriptionModule, EntitlementsModule];
+export const API_MODULES: Type[] = [PublicSignupModule, SubscriptionsModule];
 export const OPERATOR_MODULES: Type[] = [OperatorPlansModule, OperatorSubscriptionModule, OperatorSignupsModule];
 export const MANAGEMENT_MODULES: Type[] = [HealthModule];
 

@@ -12,9 +12,9 @@ import { Keys } from './security/keys.service';
 import { SignupsService } from './signups/signups.service';
 import { SignupSweeper } from './signups/signup.sweeper';
 import { SignupWorker } from './signups/signup.worker';
-import { Reconciler } from './subscriptions/reconciler';
+import { Reconciler } from './subscriptions/subscription.reconciler';
 import { ReconcilerLifecycle } from './subscriptions/reconciler.lifecycle';
-import { SubscriptionsService } from './subscriptions/subscriptions';
+import { SubscriptionsService } from './subscriptions/subscriptions.service';
 
 const PROVIDERS = [
   Keys,

@@ -30,8 +30,8 @@ const LEGACY_POOL: string[] = [
   'signups/signup.worker.ts',
   'signups/signups-operator.controller.ts',
   'signups/signups.service.ts',
-  'subscriptions/reconciler.ts',
-  'subscriptions/subscriptions.ts',
+  'subscriptions/subscription.reconciler.ts',
+  'subscriptions/subscriptions.service.ts',
 ];
 
 /** Files allowed to write SQL by hand, each call commented with why (R-705). */
@@ -45,8 +45,8 @@ const RAW_SQL: string[] = [
   'signups/signup.worker.ts',
   'signups/signups-operator.controller.ts',
   'signups/signups.service.ts',
-  'subscriptions/reconciler.ts',
-  'subscriptions/subscriptions.ts',
+  'subscriptions/subscription.reconciler.ts',
+  'subscriptions/subscriptions.service.ts',
 ];
 
 describe('architecture: database access', () => {

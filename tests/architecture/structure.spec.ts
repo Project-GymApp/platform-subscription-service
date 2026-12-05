@@ -31,12 +31,6 @@ const PENDING: string[] = [
   'database/db.ts',
   'messaging/cipher.ts',
   'messaging/outbox.ts',
-  'subscriptions/dto.ts',
-  'subscriptions/entitlements.controller.ts',
-  'subscriptions/operator.controller.ts',
-  'subscriptions/staff.controller.ts',
-  'subscriptions/subscriptions.ts',
-  'subscriptions/view.ts',
 ];
 
 function violations(): string[] {

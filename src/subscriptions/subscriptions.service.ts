@@ -6,36 +6,10 @@ import { announce } from '../messaging/outbox';
 import { Metrics } from '../observability/metrics';
 import type { Plan } from '../plans/interfaces/plan.interface';
 import { PlansService } from '../plans/plans.service';
-
-/**
- * One subscription per gym, and its history (FR-012-FR-016). Every operation
- * is one transaction in the gym's own context: the row, the history row and
- * the outbox event commit together or not at all (001 FR-039). The unique
- * `tenant_id` is what makes two concurrent attaches one subscription.
- *
- * Suspending the gym is NOT done here: cancelling records the intent
- * (`gym_suspension` differs from `state`) and the reconciler tells Organization
- * (research R-607), so a commit failure can never leave a suspended gym with an
- * active subscription.
- */
-export type Period = 'MONTHLY' | 'YEARLY';
-export type State = 'ACTIVE' | 'CANCELLED';
-
-export type Actor =
-  | { readonly type: 'STAFF'; readonly staffId: string }
-  | { readonly type: 'OPERATOR' }
-  | { readonly type: 'SIGNUP' };
-
-export interface Subscription {
-  readonly id: string;
-  readonly tenantId: string;
-  readonly planId: string;
-  readonly period: Period;
-  readonly state: State;
-  readonly startedAt: Date;
-  readonly termsVersion: string | null;
-  readonly gymSuspension: 'APPLIED' | 'LIFTED';
-}
+import type { Actor } from './interfaces/actor.interface';
+import type { Period, State, Subscription } from './interfaces/subscription.interface';
+import type { Terms } from './interfaces/terms.interface';
+import { priceFor } from './subscriptions.mapper';
 
 interface Row {
   id: string;
@@ -61,13 +35,17 @@ const toSubscription = (r: Row): Subscription => ({
   gymSuspension: r.gym_suspension,
 });
 
-export const priceFor = (plan: Plan, period: Period): string => (period === 'MONTHLY' ? plan.monthlyPrice : plan.yearlyPrice);
-
-export interface Terms {
-  readonly version: string;
-  readonly acceptedAt: Date;
-}
-
+/**
+ * One subscription per gym, and its history (FR-012-FR-016). Every operation
+ * is one transaction in the gym's own context: the row, the history row and
+ * the outbox event commit together or not at all (001 FR-039). The unique
+ * `tenant_id` is what makes two concurrent attaches one subscription.
+ *
+ * Suspending the gym is NOT done here: cancelling records the intent
+ * (`gym_suspension` differs from `state`) and the reconciler tells Organization
+ * (research R-607), so a commit failure can never leave a suspended gym with an
+ * active subscription.
+ */
 @Injectable()
 export class SubscriptionsService {
   constructor(

@@ -1,7 +1,7 @@
-import { Controller, Get, Module, Param, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe } from '@nestjs/common';
 import { PlansService } from '../plans/plans.service';
 import { RequiresScope } from '../common/decorators/requires-scope.decorator';
-import { SubscriptionsService } from './subscriptions';
+import { SubscriptionsService } from './subscriptions.service';
 
 /**
  * 001 C10 - what a gym's subscription says, for services that gate a write on a
@@ -25,5 +25,3 @@ export class EntitlementsController {
   }
 }
 
-@Module({ controllers: [EntitlementsController] })
-export class EntitlementsModule {}

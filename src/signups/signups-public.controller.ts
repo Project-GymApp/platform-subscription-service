@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { Limits } from '../ratelimit/limits';
-import { publicPlan } from '../subscriptions/view';
+import { publicPlan } from '../subscriptions/subscriptions.mapper';
 import { ConfirmSignupDto } from './dto/confirm-signup.dto';
 import { SLUG, SignupDto } from './dto/signup.dto';
 import { SignupsService } from './signups.service';

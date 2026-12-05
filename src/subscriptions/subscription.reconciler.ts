@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { Peers } from '../clients/peers';
 import { asPlatform } from '../database/db';
 import { Logger, errorCode } from '../observability/logging';
-import { type Subscription, SubscriptionsService } from './subscriptions';
+import type { Subscription } from './interfaces/subscription.interface';
+import { SubscriptionsService } from './subscriptions.service';
 
 /**
  * Makes Organization agree with the subscription (research R-607): a

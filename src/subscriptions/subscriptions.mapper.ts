@@ -1,17 +1,9 @@
 import { ApiError } from '../common/errors/api-error';
 import type { Plan } from '../plans/interfaces/plan.interface';
-import { type Subscription, priceFor } from './subscriptions';
+import type { Period, Subscription } from './interfaces/subscription.interface';
+import type { SubscriptionView } from './interfaces/subscription-view.interface';
 
-/** A gym's subscription as the staff and operator surfaces show it (contracts/staff-api.md). */
-export interface SubscriptionView {
-  readonly state: string;
-  readonly plan: { readonly id: string; readonly name: string; readonly description: string };
-  readonly period: string;
-  readonly price: { readonly amount: string; readonly currency: string };
-  readonly since: string;
-  readonly termsVersion: string | null;
-  readonly suspension: 'applied' | 'pending' | 'none';
-}
+export const priceFor = (plan: Plan, period: Period): string => (period === 'MONTHLY' ? plan.monthlyPrice : plan.yearlyPrice);
 
 export function viewOf(sub: Subscription, plan: Plan): SubscriptionView {
   const cancelled = sub.state === 'CANCELLED';

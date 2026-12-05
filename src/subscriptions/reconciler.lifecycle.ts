@@ -1,7 +1,7 @@
 import { Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AppConfig } from '../config/app-config';
-import { Reconciler } from './reconciler';
+import { Reconciler } from './subscription.reconciler';
 
 /** Starts the reconciler with the process and stops it before the pool closes. */
 @Injectable()
