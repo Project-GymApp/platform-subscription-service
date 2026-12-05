@@ -4,6 +4,7 @@ import type { EntityManager } from 'typeorm';
 import { outboundTraceparent } from '../observability/correlation';
 import type { Announcement } from './interfaces/announcement.interface';
 import type { DeliveryPayload } from './interfaces/delivery-payload.interface';
+import { Outbox } from './entities/outbox.entity';
 import { OutboxCipher } from './outbox-cipher.service';
 
 /**
@@ -29,11 +30,7 @@ export class OutboxService {
       traceparent: outboundTraceparent(),
       payload: a.payload,
     };
-    await em.query(
-      `INSERT INTO outbox (id, tenant_id, kind, routing_key, payload, occurred_at)
-       VALUES ($1, $2, 'EVENT', $3, $4, $5)`,
-      [eventId, a.tenantId, a.eventType, JSON.stringify(envelope), occurredAt],
-    );
+    await em.insert(Outbox, { id: eventId, tenantId: a.tenantId, kind: 'EVENT', routingKey: a.eventType, payload: envelope, occurredAt });
     return eventId;
   }
 
@@ -46,11 +43,17 @@ export class OutboxService {
   async requestDelivery(em: EntityManager, payload: DeliveryPayload, expiresAt: Date): Promise<string> {
     const id = randomUUID();
     const sealed = this.cipher.seal(JSON.stringify(payload), id);
-    await em.query(
-      `INSERT INTO outbox (id, tenant_id, kind, routing_key, payload_encrypted, iv, auth_tag, expires_at, occurred_at)
-       VALUES ($1, NULL, 'DELIVERY', 'message.send', $2, $3, $4, $5, now())`,
-      [id, sealed.ciphertext, sealed.iv, sealed.authTag, expiresAt],
-    );
+    await em.insert(Outbox, {
+      id,
+      tenantId: null,
+      kind: 'DELIVERY',
+      routingKey: 'message.send',
+      payloadEncrypted: sealed.ciphertext,
+      iv: sealed.iv,
+      authTag: sealed.authTag,
+      expiresAt,
+      occurredAt: () => 'now()',
+    });
     return id;
   }
 }

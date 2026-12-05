@@ -4,6 +4,7 @@ import { Logger, errorCode } from '../observability/logging';
 import { outboundTraceparent } from '../observability/correlation';
 import { Metrics } from '../observability/metrics';
 import { Broker } from './broker';
+import { Outbox } from './entities/outbox.entity';
 import { OutboxCipher } from './outbox-cipher.service';
 import type { DeliveryPayload } from './interfaces/delivery-payload.interface';
 import { NOTIFICATION_EXCHANGE, SEND_ROUTING_KEY, SUBSCRIPTION_EXCHANGE } from './topology';
@@ -19,18 +20,8 @@ import { NOTIFICATION_EXCHANGE, SEND_ROUTING_KEY, SUBSCRIPTION_EXCHANGE } from '
  */
 const BATCH = 100;
 
-interface Row {
-  id: string;
-  tenant_id: string | null;
-  kind: 'EVENT' | 'DELIVERY';
-  routing_key: string;
-  payload: unknown;
-  payload_encrypted: Buffer | null;
-  iv: Buffer | null;
-  auth_tag: Buffer | null;
-  expires_at: Date | null;
-  occurred_at: Date;
-}
+/** Published (or expired): the ciphertext goes, the row stays. */
+const SPENT = { payloadEncrypted: null, iv: null, authTag: null, publishedAt: () => 'now()' };
 
 @Injectable()
 export class Relay {
@@ -60,33 +51,29 @@ export class Relay {
     this.running = true;
     try {
       await this.transaction.system(async (em) => {
-        const rows: Row[] = await em.query(
-          `SELECT id, tenant_id, kind, routing_key, payload, payload_encrypted, iv, auth_tag, expires_at, occurred_at
-             FROM outbox
-            WHERE published_at IS NULL AND (kind = 'EVENT' OR payload_encrypted IS NOT NULL)
-            ORDER BY occurred_at LIMIT $1 FOR UPDATE SKIP LOCKED`,
-          [BATCH],
-        );
+        const rows = await em
+          .createQueryBuilder(Outbox, 'o')
+          .where('o.publishedAt IS NULL')
+          .andWhere("(o.kind = 'EVENT' OR o.payloadEncrypted IS NOT NULL)")
+          .orderBy('o.occurredAt')
+          .limit(BATCH)
+          .setLock('pessimistic_write')
+          .setOnLocked('skip_locked')
+          .getMany();
         for (const row of rows) {
-          if (row.kind === 'DELIVERY' && row.expires_at && row.expires_at.getTime() <= Date.now()) {
+          if (row.kind === 'DELIVERY' && row.expiresAt && row.expiresAt.getTime() <= Date.now()) {
             // An expired capability is worthless to its recipient and dangerous to keep.
-            await em.query(
-              'UPDATE outbox SET payload_encrypted = NULL, iv = NULL, auth_tag = NULL, published_at = now() WHERE id = $1',
-              [row.id],
-            );
+            await em.update(Outbox, { id: row.id }, SPENT);
             continue;
           }
           try {
             await this.publish(row);
           } catch {
-            await em.query('UPDATE outbox SET attempts = attempts + 1 WHERE id = $1', [row.id]);
+            await em.update(Outbox, { id: row.id }, { attempts: () => 'attempts + 1' });
             return;
           }
-          await em.query(
-            `UPDATE outbox SET published_at = now(), payload_encrypted = NULL, iv = NULL, auth_tag = NULL WHERE id = $1`,
-            [row.id],
-          );
-          this.metrics.published(row.routing_key);
+          await em.update(Outbox, { id: row.id }, SPENT);
+          this.metrics.published(row.routingKey);
         }
       });
     } catch (err) {
@@ -96,13 +83,13 @@ export class Relay {
     }
   }
 
-  private async publish(row: Row): Promise<void> {
+  private async publish(row: Outbox): Promise<void> {
     if (row.kind === 'EVENT') {
-      await this.broker.publish(SUBSCRIPTION_EXCHANGE, row.routing_key, row.payload, { messageId: row.id });
+      await this.broker.publish(SUBSCRIPTION_EXCHANGE, row.routingKey, row.payload, { messageId: row.id });
       return;
     }
     const payload = JSON.parse(
-      this.cipher.open({ ciphertext: row.payload_encrypted!, iv: row.iv!, authTag: row.auth_tag! }, row.id),
+      this.cipher.open({ ciphertext: row.payloadEncrypted!, iv: row.iv!, authTag: row.authTag! }, row.id),
     ) as DeliveryPayload;
     // 005 C20: eventId is the row id; tenantId is null for the two SIGNUP_* types only.
     const envelope = {
@@ -110,13 +97,13 @@ export class Relay {
       eventType: 'notification.message.send',
       eventVersion: 1,
       tenantId: null,
-      occurredAt: row.occurred_at.toISOString(),
+      occurredAt: row.occurredAt.toISOString(),
       actorType: 'SYSTEM',
       actorStaffId: null,
       traceparent: outboundTraceparent(),
       payload,
     };
-    const ttlMs = row.expires_at ? row.expires_at.getTime() - Date.now() : undefined;
+    const ttlMs = row.expiresAt ? row.expiresAt.getTime() - Date.now() : undefined;
     await this.broker.publish(NOTIFICATION_EXCHANGE, SEND_ROUTING_KEY, envelope, {
       messageId: row.id,
       ...(ttlMs !== undefined ? { expiration: String(Math.max(1, Math.ceil(ttlMs))) } : {}),

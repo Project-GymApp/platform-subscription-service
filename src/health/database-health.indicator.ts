@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { HealthIndicatorService } from '@nestjs/terminus';
 import { ConfigService } from '@nestjs/config';
 import type { AppConfig } from '../config/app-config';
+import { Raw } from 'typeorm';
 import { TenantTransaction } from '../database/tenant-transaction.service';
+import { SignUp } from '../signups/entities/sign-up.entity';
 
 /**
  * Ready when this service's own database answers and no sign-up has sat in
@@ -21,14 +23,11 @@ export class DatabaseHealthIndicator {
   async isHealthy(key: string) {
     const check = this.indicator.check(key);
     try {
-      const rows: { stuck: boolean }[] = await this.transaction.platform((em) =>
-        em.query(
-          `SELECT EXISTS (SELECT 1 FROM sign_ups
-                           WHERE state = 'SETTING_UP' AND updated_at < now() - make_interval(mins => $1)) AS stuck`,
-          [this.config.get('STUCK_AFTER_MINUTES', { infer: true })],
-        ),
+      const mins = this.config.get('STUCK_AFTER_MINUTES', { infer: true });
+      const stuck = await this.transaction.platform((em) =>
+        em.existsBy(SignUp, { state: 'SETTING_UP', updatedAt: Raw((at) => `${at} < now() - make_interval(mins => :mins)`, { mins }) }),
       );
-      return rows[0].stuck ? check.down() : check.up();
+      return stuck ? check.down() : check.up();
     } catch {
       return check.down();
     }

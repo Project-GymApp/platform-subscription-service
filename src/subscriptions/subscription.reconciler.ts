@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { OrganizationClient } from '../clients/organization.client';
 import { TenantTransaction } from '../database/tenant-transaction.service';
 import { Logger, errorCode } from '../observability/logging';
-import type { Subscription } from './interfaces/subscription.interface';
+import { Subscription } from './entities/subscription.entity';
 import { SubscriptionsService } from './subscriptions.service';
 
 /**
@@ -66,13 +66,14 @@ export class Reconciler {
     try {
       const gyms = await this.transaction.platform(async (em) =>
         (
-          (await em.query(
-            `SELECT tenant_id FROM subscriptions
-              WHERE (state = 'CANCELLED') <> (gym_suspension = 'APPLIED')
-              ORDER BY updated_at LIMIT $1`,
-            [BATCH],
-          )) as { tenant_id: string }[]
-        ).map((r) => r.tenant_id),
+          await em
+            .createQueryBuilder(Subscription, 's')
+            .select('s.tenantId', 'tenantId')
+            .where("(s.state = 'CANCELLED') <> (s.gymSuspension = 'APPLIED')")
+            .orderBy('s.updatedAt')
+            .limit(BATCH)
+            .getRawMany<{ tenantId: string }>()
+        ).map((r) => r.tenantId),
       );
       for (const tenantId of gyms) await this.reconcileGym(tenantId);
     } catch (err) {

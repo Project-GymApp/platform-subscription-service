@@ -1,9 +1,9 @@
 import { ApiError } from '../common/errors/api-error';
 import type { PlanView } from '../plans/interfaces/plan-view.interface';
-import type { Period, Subscription } from './interfaces/subscription.interface';
+import type { Subscription } from './entities/subscription.entity';
 import type { SubscriptionView } from './interfaces/subscription-view.interface';
 
-export const priceFor = (plan: PlanView, period: Period): string => (period === 'MONTHLY' ? plan.monthlyPrice : plan.yearlyPrice);
+export const priceFor = (plan: PlanView, period: Subscription['period']): string => (period === 'MONTHLY' ? plan.monthlyPrice : plan.yearlyPrice);
 
 export function viewOf(sub: Subscription, plan: PlanView): SubscriptionView {
   const cancelled = sub.state === 'CANCELLED';
