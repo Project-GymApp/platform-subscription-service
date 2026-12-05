@@ -9,9 +9,14 @@ import { type Tx, asSystem } from '../database/db';
 import { OutboxCipher } from '../messaging/cipher';
 import { requestDelivery } from '../messaging/outbox';
 import { Metrics } from '../observability/metrics';
-import type { Plan } from '../plans/interfaces/plan.interface';
 import { PlansService } from '../plans/plans.service';
 import { Limits } from '../ratelimit/limits';
+import type { SignupDto } from './dto/signup.dto';
+import type { SignupOptions } from './interfaces/signup-options.interface';
+import type { SignupState } from './interfaces/signup-state.interface';
+
+export const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
+export const slugKey = (slug: string): string => slug.trim().toLowerCase();
 
 /**
  * Sign-up: a gym joining before it exists (US1, FR-001-FR-008). Submitting
@@ -19,35 +24,6 @@ import { Limits } from '../ratelimit/limits';
  * (invariant 4: nothing for an unconfirmed address). Confirming starts the
  * setting-up that the worker carries out; it never runs inside this request.
  */
-export type SignupState = 'PENDING' | 'SETTING_UP' | 'DONE' | 'FAILED' | 'LAPSED';
-
-export interface SignupInput {
-  readonly gymName: string;
-  readonly slug: string;
-  readonly currency: string;
-  readonly timezone: string;
-  readonly owner: {
-    readonly firstName: string;
-    readonly lastName: string;
-    readonly email: string;
-    readonly documentType: string;
-    readonly documentNumber: string;
-  };
-  readonly planId: string;
-  readonly period: 'MONTHLY' | 'YEARLY';
-  readonly termsVersion: string;
-}
-
-export const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
-export const slugKey = (slug: string): string => slug.trim().toLowerCase();
-
-/** What the form offers: offered plans, country settings, the current terms (R-612). */
-export interface SignupOptions {
-  readonly plans: Plan[];
-  readonly countrySettings: ReturnType<typeof countrySettings>;
-  readonly terms: { readonly version: string; readonly url: string };
-}
-
 @Injectable()
 export class SignupsService {
   /** Set by the worker module so `confirm` can start work at once (SC-002). */
@@ -88,7 +64,7 @@ export class SignupsService {
   }
 
   /** Records the sign-up and asks for its confirmation email. Nothing is created elsewhere. */
-  async submit(input: SignupInput, source: string): Promise<void> {
+  async submit(input: SignupDto, source: string): Promise<void> {
     const plan = await this.plans.get(input.planId);
     if (!plan || plan.status !== 'OFFERED') throw ApiError.unprocessable('plan-not-offered', 'That plan is not offered');
     const country = countrySettings({ COUNTRY_SETTINGS: this.config.get('COUNTRY_SETTINGS', { infer: true }) });

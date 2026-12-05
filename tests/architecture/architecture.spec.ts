@@ -60,12 +60,12 @@ describe('architecture', () => {
 
   it('uses asPlatform only in the sign-up operator list, the reconciler and readiness', () => {
     const users = sources.filter(({ path, text }) => path !== 'database/db.ts' && /\basPlatform\(/.test(text)).map((s) => s.path).sort();
-    expect(users).toEqual(['health/database-health.indicator.ts', 'signups/operator.controller.ts', 'subscriptions/reconciler.ts']);
+    expect(users).toEqual(['health/database-health.indicator.ts', 'signups/signups-operator.controller.ts', 'subscriptions/reconciler.ts']);
   });
 
   it('uses asSystem only for tenantless tables and workers', () => {
     const users = sources.filter(({ path, text }) => path !== 'database/db.ts' && /\basSystem\(/.test(text)).map((s) => s.path).sort();
-    expect(users).toEqual(['messaging/relay.ts', 'plans/plans.service.ts', 'signups/signups.ts', 'signups/sweeper.ts', 'signups/worker.ts']);
+    expect(users).toEqual(['messaging/relay.ts', 'plans/plans.service.ts', 'signups/signup.sweeper.ts', 'signups/signup.worker.ts', 'signups/signups.service.ts']);
   });
 
   it('reaches other services only through src/clients', () => {

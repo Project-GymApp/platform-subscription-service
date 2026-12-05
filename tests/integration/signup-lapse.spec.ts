@@ -1,7 +1,7 @@
 import { asOwner } from '../support/db';
 import { plan, signupBody, tokenFor } from '../support/fixtures';
 import { RunningService } from '../support/service';
-import { SignupSweeper } from '../../src/signups/sweeper';
+import { SignupSweeper } from '../../src/signups/signup.sweeper';
 
 describe('sign-up lapse', () => {
   let svc: RunningService;

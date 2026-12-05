@@ -1,6 +1,6 @@
 import { loadConfig, countrySettings } from '../../src/config/app-config';
 import { nameKey } from '../../src/plans/plans.service';
-import { slugKey } from '../../src/signups/signups';
+import { slugKey } from '../../src/signups/signups.service';
 
 const ENV = {
   DATABASE_URL: 'postgres://a:b@localhost:1/x',

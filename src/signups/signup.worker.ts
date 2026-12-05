@@ -9,7 +9,7 @@ import { requestDelivery } from '../messaging/outbox';
 import { Logger, errorCode } from '../observability/logging';
 import { Metrics } from '../observability/metrics';
 import { SubscriptionsService } from '../subscriptions/subscriptions';
-import { SignupsService } from './signups';
+import { SignupsService } from './signups.service';
 
 /**
  * Carries a confirmed sign-up through its five steps (research R-604):

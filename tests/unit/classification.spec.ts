@@ -1,6 +1,6 @@
 import { ApiError } from '../../src/common/errors/api-error';
 import { Limits } from '../../src/ratelimit/limits';
-import { SignupWorker } from '../../src/signups/worker';
+import { SignupWorker } from '../../src/signups/signup.worker';
 
 /** The sign-up failure classification and the public read window: pure rules, no database. */
 const worker = (() => {

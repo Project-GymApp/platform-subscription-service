@@ -1,11 +1,10 @@
-import { Body, Controller, Get, HttpCode, Module, Param, Post, Req } from '@nestjs/common';
-import { Type } from 'class-transformer';
-import { IsEmail, IsIn, IsString, IsUUID, Length, Matches, ValidateNested } from 'class-validator';
+import { Body, Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
-import { Trim } from '../common/validators/trim';
 import { Limits } from '../ratelimit/limits';
 import { publicPlan } from '../subscriptions/view';
-import { SignupsService } from './signups';
+import { ConfirmSignupDto } from './dto/confirm-signup.dto';
+import { SLUG, SignupDto } from './dto/signup.dto';
+import { SignupsService } from './signups.service';
 
 /**
  * The public sign-up surface (contracts/public-api.md; Constitution v1.5.0, the
@@ -14,31 +13,6 @@ import { SignupsService } from './signups';
  * address: a well-formed submit answers the same whoever the address belongs to.
  * The one fact about any gym it discloses is whether a short code is taken.
  */
-const SLUG = /^[a-zA-Z0-9][a-zA-Z0-9-]{1,38}[a-zA-Z0-9]$/;
-
-class OwnerDto {
-  @Trim() @IsString() @Length(1, 80) firstName!: string;
-  @Trim() @IsString() @Length(1, 80) lastName!: string;
-  @Trim() @IsEmail() @Length(3, 254) email!: string;
-  @Trim() @IsString() @Length(1, 10) documentType!: string;
-  @Trim() @IsString() @Length(1, 40) documentNumber!: string;
-}
-
-class SignupDto {
-  @Trim() @IsString() @Length(1, 120) gymName!: string;
-  @Trim() @Matches(SLUG) slug!: string;
-  @Matches(/^[A-Z]{3}$/) currency!: string;
-  @IsString() @Length(1, 64) timezone!: string;
-  @ValidateNested() @Type(() => OwnerDto) owner!: OwnerDto;
-  @IsUUID() planId!: string;
-  @IsIn(['MONTHLY', 'YEARLY']) period!: 'MONTHLY' | 'YEARLY';
-  @IsString() @Length(1, 40) termsVersion!: string;
-}
-
-class ConfirmDto {
-  @IsString() @Matches(/^[A-Za-z0-9_-]{20,128}$/) token!: string;
-}
-
 @Controller('public/v1')
 export class PublicSignupController {
   constructor(
@@ -70,7 +44,7 @@ export class PublicSignupController {
 
   @Post('signups/confirm')
   @HttpCode(200)
-  async confirm(@Req() req: Request, @Body() dto: ConfirmDto) {
+  async confirm(@Req() req: Request, @Body() dto: ConfirmSignupDto) {
     this.limits.checkRead(source(req));
     return { status: await this.signups.confirm(dto.token) };
   }
@@ -81,5 +55,3 @@ function source(req: Request): string {
   return req.ip ?? req.socket.remoteAddress ?? 'unknown';
 }
 
-@Module({ controllers: [PublicSignupController] })
-export class PublicSignupModule {}

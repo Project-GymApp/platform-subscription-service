@@ -2,7 +2,7 @@ import { Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@
 import { asSystem } from '../database/db';
 import { Logger, errorCode } from '../observability/logging';
 import { Metrics } from '../observability/metrics';
-import { LAPSE } from './signups';
+import { LAPSE } from './signups.service';
 
 /**
  * Lapses sign-ups never confirmed within their 24 hours (FR-003), every minute.

@@ -5,8 +5,8 @@ import { Metrics } from './observability/metrics';
 import { PlansService } from './plans/plans.service';
 import { Limits } from './ratelimit/limits';
 import { Keys } from './security/keys.service';
-import { SignupsService } from './signups/signups';
-import { SignupWorker } from './signups/worker';
+import { SignupsService } from './signups/signups.service';
+import { SignupWorker } from './signups/signup.worker';
 import { Reconciler } from './subscriptions/reconciler';
 import { SubscriptionsService } from './subscriptions/subscriptions';
 

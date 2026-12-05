@@ -1,24 +1,11 @@
-import { Controller, Get, HttpCode, Module, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { IsBooleanString, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
-import { Type } from 'class-transformer';
 import { ApiError } from '../common/errors/api-error';
 import type { AppConfig } from '../config/app-config';
 import { asPlatform } from '../database/db';
 import { OperatorOnly } from '../common/decorators/operator-only.decorator';
-import { SignupWorker } from './worker';
-
-/**
- * Virtue sees sign-ups by state and resumes a stuck or failed one (FR-008).
- * "Stuck" is derived - setting up and not advanced for STUCK_AFTER_MINUTES - not
- * stored. Never shows the confirmation hash, nor owner fields already dropped.
- */
-class ListQuery {
-  @IsOptional() @IsIn(['PENDING', 'SETTING_UP', 'DONE', 'FAILED', 'LAPSED']) state?: string;
-  @IsOptional() @IsBooleanString() stuck?: string;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200) limit?: number;
-  @IsOptional() @IsString() cursor?: string;
-}
+import { ListSignupsDto } from './dto/list-signups.dto';
+import { SignupWorker } from './signup.worker';
 
 interface Row {
   id: string;
@@ -85,6 +72,11 @@ const view = (r: Row) => ({
     : {}),
 });
 
+/**
+ * Virtue sees sign-ups by state and resumes a stuck or failed one (FR-008).
+ * "Stuck" is derived - setting up and not advanced for STUCK_AFTER_MINUTES - not
+ * stored. Never shows the confirmation hash, nor owner fields already dropped.
+ */
 @Controller('operator/v1/signups')
 @OperatorOnly()
 export class OperatorSignupsController {
@@ -94,7 +86,7 @@ export class OperatorSignupsController {
   ) {}
 
   @Get()
-  async list(@Query() q: ListQuery) {
+  async list(@Query() q: ListSignupsDto) {
     const limit = q.limit ?? 50;
     const stuckAfter = this.config.get('STUCK_AFTER_MINUTES', { infer: true });
     let after: [string, string] | undefined;
@@ -157,5 +149,3 @@ export class OperatorSignupsController {
   }
 }
 
-@Module({ controllers: [OperatorSignupsController] })
-export class OperatorSignupsModule {}
