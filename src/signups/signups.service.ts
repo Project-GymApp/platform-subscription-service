@@ -1,22 +1,36 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { type EntityManager, In } from 'typeorm';
+import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { OrganizationClient } from '../clients/organization.client';
 import { requireAnswer } from '../clients/http';
+import { pgCode } from '../common/concurrency';
 import { ApiError } from '../common/errors/api-error';
 import { type AppConfig, countrySettings } from '../config/app-config';
-import type { EntityManager } from 'typeorm';
 import { TenantTransaction } from '../database/tenant-transaction.service';
 import { OutboxService } from '../messaging/outbox.service';
 import { Metrics } from '../observability/metrics';
 import { PlansService } from '../plans/plans.service';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
 import type { SignupDto } from './dto/signup.dto';
+import { SignUp } from './entities/sign-up.entity';
 import type { SignupOptions } from './interfaces/signup-options.interface';
 import type { SignupState } from './interfaces/signup-state.interface';
 
 export const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
 export const slugKey = (slug: string): string => slug.trim().toLowerCase();
+
+/** What lapsing sets: the state, and the owner's personal data dropped (R-613). */
+export const LAPSED: QueryDeepPartialEntity<SignUp> = {
+  state: 'LAPSED',
+  ownerFirstName: null,
+  ownerLastName: null,
+  ownerEmail: null,
+  ownerDocumentType: null,
+  ownerDocumentNumber: null,
+  updatedAt: () => 'now()',
+};
 
 /**
  * Sign-up: a gym joining before it exists (US1, FR-001-FR-008). Submitting
@@ -59,9 +73,8 @@ export class SignupsService {
     return answer.outcome === 'ok' && answer.body.usable === true;
   }
 
-  private async held(em: EntityManager, slug: string): Promise<boolean> {
-    const rows: unknown[] = await em.query(`SELECT 1 FROM sign_ups WHERE slug_key = $1 AND state IN ('PENDING', 'SETTING_UP')`, [slugKey(slug)]);
-    return rows.length > 0;
+  private held(em: EntityManager, slug: string): Promise<boolean> {
+    return em.existsBy(SignUp, { slugKey: slugKey(slug), state: In(['PENDING', 'SETTING_UP']) });
   }
 
   /** Records the sign-up and asks for its confirmation email. Nothing is created elsewhere. */
@@ -84,26 +97,36 @@ export class SignupsService {
     const token = randomBytes(32).toString('base64url');
     const ttlMs = this.config.get('SIGNUP_TTL_HOURS', { infer: true }) * 3_600_000;
     const expiresAt = new Date(Date.now() + ttlMs);
+    const email = input.owner.email.trim().toLowerCase();
     try {
       await this.transaction.system(async (em) => {
-        await em.query(
-          `INSERT INTO sign_ups
-             (id, state, slug, slug_key, gym_name, currency, timezone,
-              owner_first_name, owner_last_name, owner_email, owner_document_type, owner_document_number,
-              plan_id, period, terms_version, terms_accepted_at, confirmation_hash, expires_at, source_hash, email_hash)
-           VALUES ($1, 'PENDING', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, now(), $15, $16, $17, $18)`,
-          [
-            randomUUID(), input.slug.trim(), slugKey(input.slug), input.gymName.trim(), input.currency, input.timezone,
-            input.owner.firstName.trim(), input.owner.lastName.trim(), input.owner.email.trim().toLowerCase(),
-            input.owner.documentType, input.owner.documentNumber.trim(),
-            input.planId, input.period, input.termsVersion, sha256(token), expiresAt, sourceHash, emailHash,
-          ],
-        );
+        await em.insert(SignUp, {
+          id: randomUUID(),
+          state: 'PENDING',
+          slug: input.slug.trim(),
+          slugKey: slugKey(input.slug),
+          gymName: input.gymName.trim(),
+          currency: input.currency,
+          timezone: input.timezone,
+          ownerFirstName: input.owner.firstName.trim(),
+          ownerLastName: input.owner.lastName.trim(),
+          ownerEmail: email,
+          ownerDocumentType: input.owner.documentType,
+          ownerDocumentNumber: input.owner.documentNumber.trim(),
+          planId: input.planId,
+          period: input.period,
+          termsVersion: input.termsVersion,
+          termsAcceptedAt: () => 'now()',
+          confirmationHash: sha256(token),
+          expiresAt,
+          sourceHash,
+          emailHash,
+        });
         await this.outbox.requestDelivery(
           em,
           {
             type: 'SIGNUP_CONFIRMATION',
-            to: input.owner.email.trim().toLowerCase(),
+            to: email,
             variables: { gymName: input.gymName.trim(), gymSlug: input.slug.trim(), ownerFirstName: input.owner.firstName.trim() },
             capability: token,
             capabilityExpiresAt: expiresAt.toISOString(),
@@ -113,7 +136,7 @@ export class SignupsService {
       });
     } catch (err) {
       // Two people submitting the same free short code at once: the hold index decides.
-      if ((err as { code?: string }).code === '23505') throw ApiError.conflict('slug-taken', 'That short code is not available');
+      if (pgCode(err) === '23505') throw ApiError.conflict('slug-taken', 'That short code is not available');
       throw err;
     }
     this.metrics.signUp('PENDING');
@@ -126,19 +149,19 @@ export class SignupsService {
    */
   async confirm(token: string): Promise<SignupState> {
     const state = await this.transaction.system(async (em) => {
-      const rows: { id: string; state: SignupState; expires_at: Date }[] = await em.query(
-        'SELECT id, state, expires_at FROM sign_ups WHERE confirmation_hash = $1 FOR UPDATE',
-        [sha256(token)],
-      );
-      const row = rows[0];
+      const row = await em.findOne(SignUp, {
+        select: { id: true, state: true, expiresAt: true },
+        where: { confirmationHash: sha256(token) },
+        lock: { mode: 'pessimistic_write' },
+      });
       if (!row || row.state === 'LAPSED') throw ApiError.gone('confirmation-invalid', 'This confirmation is not valid');
       if (row.state !== 'PENDING') return row.state;
-      if (row.expires_at.getTime() <= Date.now()) {
-        await em.query(`${LAPSE} WHERE id = $1`, [row.id]);
+      if (row.expiresAt.getTime() <= Date.now()) {
+        await em.update(SignUp, { id: row.id }, LAPSED);
         this.metrics.signUp('LAPSED');
         throw ApiError.gone('confirmation-invalid', 'This confirmation is not valid');
       }
-      await em.query(`UPDATE sign_ups SET state = 'SETTING_UP', confirmed_at = now(), next_attempt_at = NULL, updated_at = now() WHERE id = $1`, [row.id]);
+      await em.update(SignUp, { id: row.id }, { state: 'SETTING_UP', confirmedAt: () => 'now()', nextAttemptAt: null, updatedAt: () => 'now()' });
       this.metrics.signUp('SETTING_UP');
       return 'SETTING_UP' as const;
     });
@@ -146,7 +169,3 @@ export class SignupsService {
     return state;
   }
 }
-
-/** The one UPDATE that lapses a sign-up and drops the owner's personal data (R-613). */
-export const LAPSE = `UPDATE sign_ups SET state = 'LAPSED', owner_first_name = NULL, owner_last_name = NULL, owner_email = NULL,
-  owner_document_type = NULL, owner_document_number = NULL, updated_at = now()`;

@@ -1,8 +1,10 @@
 import { Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
+import { Raw } from 'typeorm';
 import { TenantTransaction } from '../database/tenant-transaction.service';
 import { Logger, errorCode } from '../observability/logging';
 import { Metrics } from '../observability/metrics';
-import { LAPSE } from './signups.service';
+import { SignUp } from './entities/sign-up.entity';
+import { LAPSED } from './signups.service';
 
 /**
  * Lapses sign-ups never confirmed within their 24 hours (FR-003), every minute.
@@ -33,7 +35,10 @@ export class SignupSweeper implements OnApplicationBootstrap, OnModuleDestroy {
 
   async sweep(): Promise<number> {
     try {
-      const [, rowCount]: [unknown[], number] = await this.transaction.system((em) => em.query(`${LAPSE} WHERE state = 'PENDING' AND expires_at <= now()`));
+      const { affected } = await this.transaction.system((em) =>
+        em.update(SignUp, { state: 'PENDING', expiresAt: Raw((at) => `${at} <= now()`) }, LAPSED),
+      );
+      const rowCount = affected ?? 0;
       for (let i = 0; i < rowCount; i++) this.metrics.signUp('LAPSED');
       return rowCount;
     } catch (err) {

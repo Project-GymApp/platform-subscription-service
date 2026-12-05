@@ -25,10 +25,6 @@ const RAW_SQL: string[] = [
   'messaging/outbox.service.ts',
   'messaging/relay.ts',
   'rate-limit/rate-limit.service.ts',
-  'signups/signup.sweeper.ts',
-  'signups/signup.worker.ts',
-  'signups/signups-operator.controller.ts',
-  'signups/signups.service.ts',
   'subscriptions/subscription.reconciler.ts',
   'subscriptions/subscriptions.service.ts',
 ];
@@ -68,7 +64,7 @@ describe('architecture: database access', () => {
   it('reads across gyms only in the sign-up operator list, the reconciler and readiness', () => {
     expect(named(/\.platform\(/)).toEqual([
       'health/database-health.indicator.ts',
-      'signups/signups-operator.controller.ts',
+      'signups/signups-operator.service.ts',
       'subscriptions/subscription.reconciler.ts',
     ]);
   });

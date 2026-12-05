@@ -11,6 +11,7 @@ import { OutboxService } from '../messaging/outbox.service';
 import { Logger, errorCode } from '../observability/logging';
 import { Metrics } from '../observability/metrics';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
+import { SignUp } from './entities/sign-up.entity';
 import { SignupsService } from './signups.service';
 
 /**
@@ -25,29 +26,11 @@ import { SignupsService } from './signups.service';
  * creates nothing twice. A transient failure waits with jittered backoff; a
  * refusal fails the sign-up for good, tells the owner, and deletes nothing.
  */
-type Step = 'NONE' | 'TENANT_CREATED' | 'OWNER_CREATED' | 'ACCESS_CREATED' | 'SUBSCRIBED';
-type Reason = 'SLUG_TAKEN' | 'INVALID_SETTINGS' | 'REFUSED';
+type Step = Exclude<SignUp['step'], 'DONE'>;
+type Reason = NonNullable<SignUp['failureReason']>;
 
-interface Row {
-  id: string;
-  step: Step;
-  attempts: number;
-  slug: string;
-  gym_name: string;
-  currency: string;
-  timezone: string;
-  owner_first_name: string;
-  owner_last_name: string;
-  owner_email: string;
-  owner_document_type: string;
-  owner_document_number: string;
-  plan_id: string;
-  period: 'MONTHLY' | 'YEARLY';
-  terms_version: string;
-  terms_accepted_at: Date;
-  tenant_id: string | null;
-  staff_id: string | null;
-}
+/** A claimed sign-up: setting up, so its owner fields are still there and its step is not DONE. */
+type Row = SignUp & { step: Step };
 
 const BACKOFF_S = [5, 30, 120, 600];
 /** A claimed row is invisible to other workers for this long; a crash frees it after. */
@@ -109,16 +92,24 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
 
   private async claim(): Promise<Row | undefined> {
     return this.transaction.system(async (em) => {
-      const [rows]: [Row[], number] = await em.query(
-        `UPDATE sign_ups SET next_attempt_at = now() + make_interval(secs => $1)
-          WHERE id = (SELECT id FROM sign_ups
-                       WHERE state = 'SETTING_UP' AND (next_attempt_at IS NULL OR next_attempt_at <= now())
-                       ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
-        RETURNING id, step, attempts, slug, gym_name, currency, timezone, owner_first_name, owner_last_name, owner_email,
-                  owner_document_type, owner_document_number, plan_id, period, terms_version, terms_accepted_at, tenant_id, staff_id`,
-        [LEASE_S],
-      );
-      return rows[0];
+      const row = await em
+        .createQueryBuilder(SignUp, 's')
+        .where("s.state = 'SETTING_UP'")
+        .andWhere('(s.nextAttemptAt IS NULL OR s.nextAttemptAt <= now())')
+        .orderBy('s.createdAt')
+        .limit(1)
+        .setLock('pessimistic_write')
+        .setOnLocked('skip_locked')
+        .getOne();
+      if (!row) return undefined;
+      await em
+        .createQueryBuilder()
+        .update(SignUp)
+        .set({ nextAttemptAt: () => 'now() + make_interval(secs => :lease)' })
+        .where('id = :id', { id: row.id })
+        .setParameter('lease', LEASE_S)
+        .execute();
+      return row as Row;
     });
   }
 
@@ -143,50 +134,54 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
     try {
       switch (row.step) {
         case 'NONE': {
-          const a = await this.organization.createGym(row.id, { slug: row.slug, name: row.gym_name, currency: row.currency, timezone: row.timezone });
+          const a = await this.organization.createGym(row.id, { slug: row.slug, name: row.gymName, currency: row.currency, timezone: row.timezone });
           if (a.outcome !== 'ok') return this.classify('create-gym', a, true);
           const tenantId = a.body.tenantId;
           if (typeof tenantId !== 'string') return this.classify('create-gym', { ...a, outcome: 'refused' }, false);
-          return this.record(row, 'TENANT_CREATED', { tenant_id: tenantId });
+          return this.record(row, 'TENANT_CREATED', { tenantId });
         }
         case 'TENANT_CREATED': {
-          const a = await this.people.createOwner(row.id, row.tenant_id!, {
-            documentType: row.owner_document_type,
-            documentNumber: row.owner_document_number,
-            firstName: row.owner_first_name,
-            lastName: row.owner_last_name,
-            email: row.owner_email,
+          const a = await this.people.createOwner(row.id, row.tenantId!, {
+            documentType: row.ownerDocumentType!,
+            documentNumber: row.ownerDocumentNumber!,
+            firstName: row.ownerFirstName!,
+            lastName: row.ownerLastName!,
+            email: row.ownerEmail!,
             positionName: this.config.get('OWNER_POSITION', { infer: true }),
           });
           if (a.outcome !== 'ok') return this.classify('create-owner', a, false);
           const staffId = a.body.staffId;
           if (typeof staffId !== 'string') return this.classify('create-owner', { ...a, outcome: 'refused' }, false);
-          return this.record(row, 'OWNER_CREATED', { staff_id: staffId });
+          return this.record(row, 'OWNER_CREATED', { staffId });
         }
         case 'OWNER_CREATED': {
-          const a = await this.auth.createAccess(row.tenant_id!, row.staff_id!, row.owner_email, row.owner_first_name);
+          const a = await this.auth.createAccess(row.tenantId!, row.staffId!, row.ownerEmail!, row.ownerFirstName!);
           if (a.outcome !== 'ok') return this.classify('create-access', a, false);
           return this.record(row, 'ACCESS_CREATED', {});
         }
         case 'ACCESS_CREATED': {
           // Not a call: this service's own write. A plan withdrawn since submit is still honoured.
-          await this.subscriptions.activate(row.tenant_id!, row.plan_id, row.period, { type: 'SIGNUP' }, {
+          await this.subscriptions.activate(row.tenantId!, row.planId, row.period, { type: 'SIGNUP' }, {
             requireOffered: false,
-            terms: { version: row.terms_version, acceptedAt: row.terms_accepted_at },
+            terms: { version: row.termsVersion, acceptedAt: row.termsAcceptedAt },
           });
           return this.record(row, 'SUBSCRIBED', {});
         }
         case 'SUBSCRIBED': {
-          const a = await this.organization.completeGym(row.id, row.tenant_id!, row.staff_id!);
+          const a = await this.organization.completeGym(row.id, row.tenantId!, row.staffId!);
           if (a.outcome !== 'ok') return this.classify('complete-gym', a, false);
           await this.transaction.system((em) =>
-            em.query(
-              `UPDATE sign_ups SET state = 'DONE', step = 'DONE', next_attempt_at = NULL, updated_at = now(),
-                      owner_first_name = NULL, owner_last_name = NULL, owner_email = NULL,
-                      owner_document_type = NULL, owner_document_number = NULL
-                WHERE id = $1`,
-              [row.id],
-            ),
+            em.update(SignUp, { id: row.id }, {
+              state: 'DONE',
+              step: 'DONE',
+              nextAttemptAt: null,
+              updatedAt: () => 'now()',
+              ownerFirstName: null,
+              ownerLastName: null,
+              ownerEmail: null,
+              ownerDocumentType: null,
+              ownerDocumentNumber: null,
+            }),
           );
           this.metrics.step('complete-gym', 'done');
           this.metrics.signUp('DONE');
@@ -200,18 +195,14 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
-  private async record(row: Row, step: Step, set: { tenant_id?: string; staff_id?: string }) {
+  private async record(row: Row, step: Step, set: { tenantId?: string; staffId?: string }) {
     await this.transaction.system((em) =>
-      em.query(
-        `UPDATE sign_ups SET step = $2, tenant_id = COALESCE($3, tenant_id), staff_id = COALESCE($4, staff_id),
-                attempts = 0, next_attempt_at = NULL, updated_at = now() WHERE id = $1`,
-        [row.id, step, set.tenant_id ?? null, set.staff_id ?? null],
-      ),
+      em.update(SignUp, { id: row.id }, { step, ...set, attempts: 0, nextAttemptAt: null, updatedAt: () => 'now()' }),
     );
     this.metrics.step(STEP_NAME[row.step], 'done');
     return {
       kind: 'advanced' as const,
-      row: { ...row, step, attempts: 0, tenant_id: set.tenant_id ?? row.tenant_id, staff_id: set.staff_id ?? row.staff_id },
+      row: { ...row, step, attempts: 0, tenantId: set.tenantId ?? row.tenantId, staffId: set.staffId ?? row.staffId },
       done: false,
     };
   }
@@ -234,22 +225,25 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
     const jittered = secs * (0.8 + Math.random() * 0.4);
     // updated_at is NOT touched: a sign-up that cannot advance must look stuck (FR-008).
     await this.transaction.system((em) =>
-      em.query(`UPDATE sign_ups SET attempts = attempts + 1, next_attempt_at = now() + make_interval(secs => $2) WHERE id = $1`, [row.id, jittered]),
+      em
+        .createQueryBuilder()
+        .update(SignUp)
+        .set({ attempts: () => 'attempts + 1', nextAttemptAt: () => 'now() + make_interval(secs => :secs)' })
+        .where('id = :id', { id: row.id })
+        .setParameter('secs', jittered)
+        .execute(),
     );
   }
 
   private async fail(row: Row, reason: Reason): Promise<void> {
     await this.transaction.system(async (em) => {
-      await em.query(
-        `UPDATE sign_ups SET state = 'FAILED', failure_reason = $2, next_attempt_at = NULL, updated_at = now() WHERE id = $1`,
-        [row.id, reason],
-      );
+      await em.update(SignUp, { id: row.id }, { state: 'FAILED', failureReason: reason, nextAttemptAt: null, updatedAt: () => 'now()' });
       await this.outbox.requestDelivery(
         em,
         {
           type: 'SIGNUP_FAILED',
-          to: row.owner_email,
-          variables: { gymName: row.gym_name, gymSlug: row.slug, ownerFirstName: row.owner_first_name, reason },
+          to: row.ownerEmail!,
+          variables: { gymName: row.gymName, gymSlug: row.slug, ownerFirstName: row.ownerFirstName!, reason },
         },
         new Date(Date.now() + FAILED_MAIL_TTL_MS),
       );
