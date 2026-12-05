@@ -13,7 +13,7 @@ Spec: `specs/010-platform-subscription/` in the Virtue SaaS repository.
 ## Architecture
 
 NestJS 11 on Node 24 · PostgreSQL through TypeORM 1.1 (own `DataSource`, no `@nestjs/typeorm`) · RabbitMQ
-through `amqplib` · `jose` · `@nestjs/config`, `class-validator`, `@nestjs/terminus`, `prom-client`.
+through `amqplib` · peers through `@nestjs/axios` · `jose` · `@nestjs/config`, `class-validator`, `@nestjs/terminus`, `prom-client`.
 
 ```text
 src/

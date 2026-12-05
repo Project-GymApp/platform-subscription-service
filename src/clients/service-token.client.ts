@@ -1,14 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { type KeyLike, SignJWT, importPKCS8 } from 'jose';
+import { firstValueFrom } from 'rxjs';
 import { ApiError } from '../common/errors/api-error';
 import type { AppConfig } from '../config/app-config';
 import { Logger, errorCode } from '../observability/logging';
 import { Metrics } from '../observability/metrics';
 import { parseAs } from '../common/validation/parse-as';
 import { ServiceTokenDto } from './dto/service-token.dto';
+import { bodyOf } from './http';
 
 /**
  * This service's own C21 tokens (008 R-405, as 009 R-504): a `private_key_jwt`
@@ -39,6 +42,7 @@ export class ServiceTokenClient {
   private readonly log = new Logger('service-token');
 
   constructor(
+    private readonly http: HttpService,
     private readonly config: ConfigService<AppConfig, true>,
     private readonly metrics: Metrics,
   ) {}
@@ -49,13 +53,13 @@ export class ServiceTokenClient {
     if (cached && cached.expiresAt - RENEW_BEFORE_MS > now) return cached.token;
     let pending = this.inFlight.get(audience);
     if (!pending) {
-      pending = this.fetch(audience, scope, cached, now).finally(() => this.inFlight.delete(audience));
+      pending = this.issue(audience, scope, cached, now).finally(() => this.inFlight.delete(audience));
       this.inFlight.set(audience, pending);
     }
     return pending;
   }
 
-  private async fetch(audience: string, scope: string, cached: Cached | undefined, now: number): Promise<string> {
+  private async issue(audience: string, scope: string, cached: Cached | undefined, now: number): Promise<string> {
     try {
       const form = new URLSearchParams({
         grant_type: 'client_credentials',
@@ -64,15 +68,16 @@ export class ServiceTokenClient {
         audience,
         scope,
       });
-      const res = await fetch(this.config.get('AUTH_TOKEN_URL', { infer: true }), {
-        method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded' },
-        body: form,
-        signal: AbortSignal.timeout(this.config.get('STEP_TIMEOUT_MS', { infer: true })),
-      });
-      if (!res.ok) throw new Error(`token endpoint answered ${res.status}`);
+      const res = await firstValueFrom(
+        this.http.post(this.config.get('AUTH_TOKEN_URL', { infer: true }), form, {
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          validateStatus: () => true,
+          signal: AbortSignal.timeout(this.config.get('STEP_TIMEOUT_MS', { infer: true })),
+        }),
+      );
+      if (res.status < 200 || res.status >= 300) throw new Error(`token endpoint answered ${res.status}`);
       // An answer that cannot be read is Auth failing (011 FR-015).
-      const body = parseAs(ServiceTokenDto, await res.json().catch(() => ({})));
+      const body = parseAs(ServiceTokenDto, bodyOf(res.data));
       this.metrics.call('auth', 'ok');
       this.cache.set(audience, { token: body.access_token, expiresAt: now + body.expires_in * 1000 });
       return body.access_token;

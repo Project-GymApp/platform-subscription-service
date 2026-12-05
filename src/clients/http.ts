@@ -1,52 +1,27 @@
 import { ApiError } from '../common/errors/api-error';
 import { parseAs } from '../common/validation/parse-as';
-import { outboundTraceparent } from '../observability/correlation';
-import { Logger, errorCode } from '../observability/logging';
 import type { Answer } from './interfaces/answer.interface';
-import type { CallOptions } from './interfaces/call-options.interface';
 import { ProblemDto } from './dto/problem.dto';
 
 /**
- * One call to another service's contract (plan R-604, R-606): a timeout, NO retry
- * inside the request, and an answer classified for the sign-up worker -
+ * Classifying a peer's status for the sign-up worker (plan R-604, R-606):
  *
  *  - `ok`        2xx
  *  - `refused`   a 4xx: the owner answered and said no. For good, except 408 and 429.
  *  - `transient` no answer, a timeout, 5xx, 408 or 429: try again later.
  *
- * Never called inside a transaction (tests/architecture/no-call-in-transaction).
+ * 401/403 also count as transient: our token or grants are wrong or not yet
+ * rolled out - waiting for a fix, not a refusal of the sign-up.
  */
-const log = new Logger('dependency');
+export function outcomeOf(status: number): Answer['outcome'] {
+  if (status >= 200 && status < 300) return 'ok';
+  const transient = status >= 500 || status === 408 || status === 429 || status === 401 || status === 403;
+  return transient ? 'transient' : 'refused';
+}
 
-export async function call(url: string, opts: CallOptions): Promise<Answer> {
-  try {
-    const res = await fetch(url, {
-      method: opts.method,
-      headers: {
-        ...opts.headers,
-        traceparent: outboundTraceparent(),
-        accept: 'application/json',
-        ...(opts.body === undefined ? {} : { 'content-type': 'application/json' }),
-      },
-      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
-      signal: AbortSignal.timeout(opts.timeoutMs),
-    });
-    const text = await res.text();
-    let body: Record<string, unknown> = {};
-    try {
-      body = text ? (JSON.parse(text) as Record<string, unknown>) : {};
-    } catch {
-      body = {};
-    }
-    if (res.ok) return { outcome: 'ok', status: res.status, body };
-    const transient = res.status >= 500 || res.status === 408 || res.status === 429 || res.status === 401 || res.status === 403;
-    // 401/403 here mean our token or grants are wrong or not yet rolled out: waiting for a fix, not a refusal of the sign-up.
-    log.warn(`${opts.dependency} answered ${res.status}`);
-    return { outcome: transient ? 'transient' : 'refused', status: res.status, body };
-  } catch (err) {
-    log.warn(`${opts.dependency} unreachable`, { detail: errorCode(err) });
-    return { outcome: 'transient', status: 0, body: {} };
-  }
+/** A response body as an object; anything that did not parse as one reads as `{}`. */
+export function bodyOf(data: unknown): Record<string, unknown> {
+  return typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
 }
 
 /** For callers that answer a person at once (availability, attach): no answer is a 503. */

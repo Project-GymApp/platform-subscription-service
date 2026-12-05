@@ -58,12 +58,13 @@ describe('architecture', () => {
     expect(sources.filter(({ text }) => /@(Delete|All)\(/.test(text)).map((s) => s.path)).toEqual([]);
   });
 
-  it('reaches other services only through src/clients', () => {
-    expect(sources.filter(({ path, text }) => !path.startsWith('clients/') && /\bfetch\(/.test(text)).map((s) => s.path)).toEqual([]);
+  it('reaches other services only through src/clients, over HttpService (011 R-711)', () => {
+    expect(sources.filter(({ text }) => /\bfetch\(/.test(text)).map((s) => s.path)).toEqual([]);
+    expect(sources.filter(({ path, text }) => !path.startsWith('clients/') && /@nestjs\/axios|from 'axios'/.test(text)).map((s) => s.path)).toEqual([]);
   });
 
   it('calls no peer inside a transaction (001 FR-242)', () => {
-    const outbound = /\b(this\.(organization|people|auth|caller)\b|this\.tokens\b|call\(|fetch\()/;
+    const outbound = /\b(this\.(organization|people|auth|caller|http)\b|this\.tokens\b|call\(|fetch\()/;
     const offenders = sources.flatMap(({ path, text }) =>
       callBodies(text, /\btransaction\.(run|system|platform)\(/g).filter((b) => outbound.test(b)).map(() => path));
     expect(offenders).toEqual([]);
