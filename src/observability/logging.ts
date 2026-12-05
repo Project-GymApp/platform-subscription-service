@@ -1,4 +1,5 @@
 import { currentContext } from './correlation';
+import type { LogContext } from './interfaces/log-context.interface';
 
 /**
  * Structured logs carrying tenant and correlation id (Constitution X, FR-029).
@@ -7,16 +8,6 @@ import { currentContext } from './correlation';
  * name or any payload value must not reach a log line. Anything not on the
  * list below is dropped rather than trusted.
  */
-export interface LogContext {
-  readonly tenantId?: string;
-  readonly eventId?: string;
-  readonly eventType?: string;
-  readonly producer?: string;
-  readonly reason?: string;
-  readonly outcome?: string;
-  readonly detail?: string;
-}
-
 const ALLOWED: ReadonlyArray<keyof LogContext> = ['tenantId', 'eventId', 'eventType', 'producer', 'reason', 'outcome', 'detail'];
 
 export class Logger {

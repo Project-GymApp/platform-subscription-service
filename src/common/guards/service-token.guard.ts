@@ -1,9 +1,10 @@
-import { type CanActivate, type ExecutionContext, Injectable, SetMetadata, UseGuards, applyDecorators } from '@nestjs/common';
+import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { jwtVerify } from 'jose';
-import { ApiError } from '../common/error.filter';
-import { Keys } from './keys';
+import { Keys } from '../../security/keys.service';
+import { SCOPE } from '../decorators/requires-scope.decorator';
+import { ApiError } from '../errors/api-error';
 
 /**
  * A C21 service token (001 service-tokens.md, *Verifying it*): RS256 against
@@ -13,7 +14,6 @@ import { Keys } from './keys';
  * path, trusted because the caller is authenticated for this contract.
  */
 export const AUDIENCE = 'platform-subscription';
-const SCOPE = 'virtue:scope';
 
 @Injectable()
 export class ServiceTokenGuard implements CanActivate {
@@ -46,7 +46,3 @@ export class ServiceTokenGuard implements CanActivate {
     return true;
   }
 }
-
-/** A service token holding `scope`. */
-export const RequiresScope = (scope: string): MethodDecorator & ClassDecorator =>
-  applyDecorators(SetMetadata(SCOPE, scope), UseGuards(ServiceTokenGuard));

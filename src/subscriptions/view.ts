@@ -1,4 +1,4 @@
-import { ApiError } from '../common/error.filter';
+import { ApiError } from '../common/errors/api-error';
 import type { Plan } from '../plans/plans';
 import { type Subscription, priceFor } from './subscriptions';
 

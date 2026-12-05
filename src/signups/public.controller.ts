@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Module, Param, Post, Req } from '@nest
 import { Type } from 'class-transformer';
 import { IsEmail, IsIn, IsString, IsUUID, Length, Matches, ValidateNested } from 'class-validator';
 import type { Request } from 'express';
-import { Trim } from '../common/validation';
+import { Trim } from '../common/validators/trim';
 import { Limits } from '../ratelimit/limits';
 import { publicPlan } from '../subscriptions/view';
 import { SignupsService } from './signups';

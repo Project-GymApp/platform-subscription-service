@@ -1,4 +1,4 @@
-import { ApiError } from './error.filter';
+import { ApiError } from './errors/api-error';
 
 /**
  * Optimistic concurrency (research R-311). A read returns the row's version as

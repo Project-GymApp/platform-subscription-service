@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { ApiError } from '../common/error.filter';
+import { ApiError } from '../common/errors/api-error';
 import { type Tx, withTenant } from '../database/db';
 import { announce } from '../messaging/outbox';
 import { Metrics } from '../observability/metrics';

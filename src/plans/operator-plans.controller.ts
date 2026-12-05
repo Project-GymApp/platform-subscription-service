@@ -1,9 +1,9 @@
 import { Body, Controller, Get, HttpCode, Module, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import { IsObject, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
-import { ApiError } from '../common/error.filter';
-import { Trim } from '../common/validation';
-import { OperatorOnly } from '../security/operator.guard';
+import { ApiError } from '../common/errors/api-error';
+import { Trim } from '../common/validators/trim';
+import { OperatorOnly } from '../common/decorators/operator-only.decorator';
 import { type Plan, PlansService } from './plans';
 
 const PRICE = /^\d{1,10}(\.\d{1,2})?$/;

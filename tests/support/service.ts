@@ -1,5 +1,6 @@
 import type { INestApplicationContext } from '@nestjs/common';
-import { createCore, serve, shutdown, type Listeners } from '../../src/app';
+import { createCore, serve, shutdown } from '../../src/app';
+import type { Listeners } from '../../src/common/interfaces/listeners.interface';
 import { Broker } from '../../src/messaging/broker';
 import { appUrl, ownerUrl } from './db';
 import { FakePeers } from './peers';

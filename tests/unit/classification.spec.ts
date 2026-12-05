@@ -1,4 +1,4 @@
-import { ApiError } from '../../src/common/error.filter';
+import { ApiError } from '../../src/common/errors/api-error';
 import { Limits } from '../../src/ratelimit/limits';
 import { SignupWorker } from '../../src/signups/worker';
 

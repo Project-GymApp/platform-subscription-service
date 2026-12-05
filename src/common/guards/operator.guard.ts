@@ -1,9 +1,9 @@
 import { timingSafeEqual } from 'node:crypto';
-import { type CanActivate, type ExecutionContext, Injectable, UseGuards } from '@nestjs/common';
+import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
-import { ApiError } from '../common/error.filter';
-import type { AppConfig } from '../config/app-config';
+import { ApiError } from '../errors/api-error';
+import type { AppConfig } from '../../config/app-config';
 
 /**
  * Virtue's own surface (port 9089): the static operator credential, compared
@@ -25,5 +25,3 @@ export class OperatorGuard implements CanActivate {
     return true;
   }
 }
-
-export const OperatorOnly = (): MethodDecorator & ClassDecorator => UseGuards(OperatorGuard);

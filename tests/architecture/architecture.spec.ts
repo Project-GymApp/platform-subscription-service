@@ -60,7 +60,7 @@ describe('architecture', () => {
 
   it('uses asPlatform only in the sign-up operator list, the reconciler and readiness', () => {
     const users = sources.filter(({ path, text }) => path !== 'database/db.ts' && /\basPlatform\(/.test(text)).map((s) => s.path).sort();
-    expect(users).toEqual(['health/health.controller.ts', 'signups/operator.controller.ts', 'subscriptions/reconciler.ts']);
+    expect(users).toEqual(['health/database-health.indicator.ts', 'signups/operator.controller.ts', 'subscriptions/reconciler.ts']);
   });
 
   it('uses asSystem only for tenantless tables and workers', () => {

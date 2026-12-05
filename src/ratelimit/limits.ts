@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ApiError } from '../common/error.filter';
+import { ApiError } from '../common/errors/api-error';
 import type { AppConfig } from '../config/app-config';
 import type { Tx } from '../database/db';
 

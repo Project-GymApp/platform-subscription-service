@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Peers } from '../clients/peers';
 import { requireAnswer } from '../clients/http';
-import { ApiError } from '../common/error.filter';
+import { ApiError } from '../common/errors/api-error';
 import { type AppConfig, countrySettings } from '../config/app-config';
 import { type Tx, asSystem } from '../database/db';
 import { OutboxCipher } from '../messaging/cipher';

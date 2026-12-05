@@ -2,10 +2,10 @@ import { Controller, Get, HttpCode, Module, Param, ParseUUIDPipe, Post, Query } 
 import { ConfigService } from '@nestjs/config';
 import { IsBooleanString, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
-import { ApiError } from '../common/error.filter';
+import { ApiError } from '../common/errors/api-error';
 import type { AppConfig } from '../config/app-config';
 import { asPlatform } from '../database/db';
-import { OperatorOnly } from '../security/operator.guard';
+import { OperatorOnly } from '../common/decorators/operator-only.decorator';
 import { SignupWorker } from './worker';
 
 /**

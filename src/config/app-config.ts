@@ -1,6 +1,7 @@
 import { applyDecorators } from '@nestjs/common';
 import { Type, plainToInstance } from 'class-transformer';
 import { IsString, IsInt, Max, Min, MinLength, ValidateBy, validateSync } from 'class-validator';
+import type { CountrySetting } from './interfaces/country-setting.interface';
 
 /**
  * Every variable validated at start; the service refuses to run on a missing or
@@ -11,12 +12,6 @@ const IsUrl = () =>
 
 const PositiveInt = () => applyDecorators(Type(() => Number), IsInt(), Min(1));
 const Port = () => applyDecorators(PositiveInt(), Max(65535));
-
-export interface CountrySetting {
-  readonly currency: string;
-  readonly timezone: string;
-  readonly label: string;
-}
 
 export class AppConfig {
   // --- Database: subscription_app may SELECT, INSERT, UPDATE - never DELETE.

@@ -2,9 +2,9 @@ import { Body, Controller, Get, HttpCode, Module, Param, ParseUUIDPipe, Post, Pu
 import type { Response } from 'express';
 import { Peers } from '../clients/peers';
 import { requireAnswer } from '../clients/http';
-import { ApiError } from '../common/error.filter';
+import { ApiError } from '../common/errors/api-error';
 import { PlansService } from '../plans/plans';
-import { OperatorOnly } from '../security/operator.guard';
+import { OperatorOnly } from '../common/decorators/operator-only.decorator';
 import { AttachDto, ChangePlanDto, RestoreDto } from './dto';
 import { Reconciler } from './reconciler';
 import { SubscriptionsService } from './subscriptions';
