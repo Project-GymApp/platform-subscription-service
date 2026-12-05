@@ -1,8 +1,10 @@
 import { ApiError } from '../common/errors/api-error';
+import { parseAs } from '../common/validation/parse-as';
 import { outboundTraceparent } from '../observability/correlation';
 import { Logger, errorCode } from '../observability/logging';
 import type { Answer } from './interfaces/answer.interface';
 import type { CallOptions } from './interfaces/call-options.interface';
+import { ProblemDto } from './dto/problem.dto';
 
 /**
  * One call to another service's contract (plan R-604, R-606): a timeout, NO retry
@@ -55,5 +57,9 @@ export function requireAnswer(answer: Answer): Answer {
 
 /** The problem type's last segment, e.g. `subscription-missing`, or undefined. */
 export function problemSlug(body: Record<string, unknown>): string | undefined {
-  return typeof body.type === 'string' ? body.type.split('/').pop() : undefined;
+  try {
+    return parseAs(ProblemDto, body).type?.split('/').pop();
+  } catch {
+    return undefined;
+  }
 }

@@ -7,6 +7,8 @@ import { ApiError } from '../common/errors/api-error';
 import type { AppConfig } from '../config/app-config';
 import { Logger, errorCode } from '../observability/logging';
 import { Metrics } from '../observability/metrics';
+import { parseAs } from '../common/validation/parse-as';
+import { ServiceTokenDto } from './dto/service-token.dto';
 
 /**
  * This service's own C21 tokens (008 R-405, as 009 R-504): a `private_key_jwt`
@@ -68,10 +70,9 @@ export class ServiceTokenClient {
         body: form,
         signal: AbortSignal.timeout(this.config.get('STEP_TIMEOUT_MS', { infer: true })),
       });
-      const body = (await res.json().catch(() => ({}))) as { access_token?: unknown; expires_in?: unknown };
-      if (!res.ok || typeof body.access_token !== 'string' || typeof body.expires_in !== 'number') {
-        throw new Error(`token endpoint answered ${res.status}`);
-      }
+      if (!res.ok) throw new Error(`token endpoint answered ${res.status}`);
+      // An answer that cannot be read is Auth failing (011 FR-015).
+      const body = parseAs(ServiceTokenDto, await res.json().catch(() => ({})));
       this.metrics.call('auth', 'ok');
       this.cache.set(audience, { token: body.access_token, expiresAt: now + body.expires_in * 1000 });
       return body.access_token;

@@ -4,9 +4,11 @@ import { ConfigService } from '@nestjs/config';
 import { type EntityManager, In } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { OrganizationClient } from '../clients/organization.client';
+import { SlugCheckDto } from '../clients/dto/slug-check.dto';
 import { requireAnswer } from '../clients/http';
 import { pgCode } from '../common/concurrency';
 import { ApiError } from '../common/errors/api-error';
+import { parseAs } from '../common/validation/parse-as';
 import { type AppConfig, countrySettings } from '../config/app-config';
 import { TenantTransaction } from '../database/tenant-transaction.service';
 import { OutboxService } from '../messaging/outbox.service';
@@ -70,7 +72,13 @@ export class SignupsService {
     const held = await this.transaction.system((em) => this.held(em, slug));
     if (held) return false;
     const answer = requireAnswer(await this.organization.slugUsable(slug));
-    return answer.outcome === 'ok' && answer.body.usable === true;
+    if (answer.outcome !== 'ok') return false;
+    // An answer that cannot be read is no proof the code is usable.
+    try {
+      return parseAs(SlugCheckDto, answer.body).usable;
+    } catch {
+      return false;
+    }
   }
 
   private held(em: EntityManager, slug: string): Promise<boolean> {

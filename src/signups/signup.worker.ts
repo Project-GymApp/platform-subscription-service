@@ -1,10 +1,13 @@
 import { Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuthClient } from '../clients/auth.client';
+import { CreatedGymDto } from '../clients/dto/created-gym.dto';
+import { CreatedOwnerDto } from '../clients/dto/created-owner.dto';
 import { OrganizationClient } from '../clients/organization.client';
 import { PeopleClient } from '../clients/people.client';
 import type { Answer } from '../clients/interfaces/answer.interface';
 import { problemSlug } from '../clients/http';
+import { parseAs } from '../common/validation/parse-as';
 import type { AppConfig } from '../config/app-config';
 import { TenantTransaction } from '../database/tenant-transaction.service';
 import { OutboxService } from '../messaging/outbox.service';
@@ -136,8 +139,10 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
         case 'NONE': {
           const a = await this.organization.createGym(row.id, { slug: row.slug, name: row.gymName, currency: row.currency, timezone: row.timezone });
           if (a.outcome !== 'ok') return this.classify('create-gym', a, true);
-          const tenantId = a.body.tenantId;
-          if (typeof tenantId !== 'string') return this.classify('create-gym', { ...a, outcome: 'refused' }, false);
+          // An answer without the new gym is a refusal: nothing to carry on with.
+          const created = answerAs(CreatedGymDto, a.body);
+          if (!created) return this.classify('create-gym', { ...a, outcome: 'refused' }, false);
+          const { tenantId } = created;
           return this.record(row, 'TENANT_CREATED', { tenantId });
         }
         case 'TENANT_CREATED': {
@@ -150,8 +155,9 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
             positionName: this.config.get('OWNER_POSITION', { infer: true }),
           });
           if (a.outcome !== 'ok') return this.classify('create-owner', a, false);
-          const staffId = a.body.staffId;
-          if (typeof staffId !== 'string') return this.classify('create-owner', { ...a, outcome: 'refused' }, false);
+          const owner = answerAs(CreatedOwnerDto, a.body);
+          if (!owner) return this.classify('create-owner', { ...a, outcome: 'refused' }, false);
+          const { staffId } = owner;
           return this.record(row, 'OWNER_CREATED', { staffId });
         }
         case 'OWNER_CREATED': {
@@ -249,6 +255,15 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
       );
     });
     this.metrics.signUp('FAILED');
+  }
+}
+
+/** A peer's answer as its DTO, or undefined when it does not read as one. */
+function answerAs<T extends object>(dto: new () => T, body: unknown): T | undefined {
+  try {
+    return parseAs(dto, body);
+  } catch {
+    return undefined;
   }
 }
 
