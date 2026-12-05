@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
-import { pgCode } from '../common/concurrency';
+import { pgCode } from '../common/errors/pg-code';
 import { ApiError } from '../common/errors/api-error';
 import { TenantTransaction } from '../database/tenant-transaction.service';
 import type { CreatePlanDto } from './dto/create-plan.dto';

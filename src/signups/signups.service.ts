@@ -6,7 +6,7 @@ import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialE
 import { OrganizationClient } from '../clients/organization.client';
 import { SlugCheckDto } from '../clients/dto/slug-check.dto';
 import { requireAnswer } from '../clients/http';
-import { pgCode } from '../common/concurrency';
+import { pgCode } from '../common/errors/pg-code';
 import { ApiError } from '../common/errors/api-error';
 import { parseAs } from '../common/validation/parse-as';
 import { type AppConfig, countrySettings } from '../config/app-config';

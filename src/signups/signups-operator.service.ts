@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { EntityManager, SelectQueryBuilder } from 'typeorm';
-import { pgCode } from '../common/concurrency';
+import { pgCode } from '../common/errors/pg-code';
 import { ApiError } from '../common/errors/api-error';
 import type { AppConfig } from '../config/app-config';
 import { TenantTransaction } from '../database/tenant-transaction.service';

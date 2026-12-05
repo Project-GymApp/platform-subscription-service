@@ -10,6 +10,11 @@
   AES-256-GCM encrypted (`DELIVERY_ENCRYPTION_KEY`) and nulled once the broker confirms.
 - **Tenant isolation**: `subscriptions` and `subscription_changes` use forced row-level security by `virtue.tenant_id`; a SELECT-only
   policy for `virtue.platform = 'on'` serves workers and operator lists. `subscription_changes` is append-only.
+- **One gym per transaction**: every query runs inside `TenantTransaction`, which sets the gym transaction-locally
+  before anything else, so a query that forgets its tenant filter still sees one gym. An architecture test forbids
+  any other route to the database and lists the only files allowed to run without a gym or across gyms.
+- **Peer answers** from Organization, People and Auth are validated against DTOs before use; one that does not read
+  is treated as the peer failing or refusing, never as success.
 - **Operator port**: one static credential, constant-time compare; any request carrying `Authorization` is refused.
 - **Service tokens** (C21): RS256 `private_key_jwt`, audience per callee; inbound C10 requires audience `platform-subscription`
   and scope `subscription:entitlements`.

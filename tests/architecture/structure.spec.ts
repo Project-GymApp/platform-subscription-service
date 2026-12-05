@@ -24,9 +24,6 @@ const EXPORTED_CLASS = /^export (abstract )?class /gm;
 const VALIDATED_PROPERTY = /^\s+@(Is[A-Z]\w*|Matches|Min|Max|MinLength|MaxLength|Length|Array[A-Z]\w*|ValidateNested|Validate)\(/m;
 const EXPORTED_TYPE = /^export (interface|type) /m;
 
-/** Files not yet split; empties by T039, then this list goes. */
-const PENDING: string[] = [];
-
 function violations(): string[] {
   return sources
     .filter(({ path, text }) => {
@@ -46,6 +43,6 @@ describe('architecture: source structure', () => {
   });
 
   it('declares one building block per file, with DTOs, entities and exported types in their folders', () => {
-    expect(violations()).toEqual(PENDING);
+    expect(violations()).toEqual([]);
   });
 });
