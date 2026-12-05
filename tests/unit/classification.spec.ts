@@ -1,10 +1,10 @@
 import { ApiError } from '../../src/common/errors/api-error';
 import { RateLimitService } from '../../src/rate-limit/rate-limit.service';
-import { SignupWorker } from '../../src/signups/signup.worker';
+import { SignupSteps } from '../../src/signups/signup-steps.service';
 
 /** The sign-up failure classification and the public read window: pure rules, no database. */
 const worker = (() => {
-  const w = Object.create(SignupWorker.prototype) as Record<string, unknown>;
+  const w = Object.create(SignupSteps.prototype) as Record<string, unknown>;
   w.metrics = { step: jest.fn() };
   w.log = { warn: jest.fn() };
   return w as unknown as { classify(step: string, a: { outcome: string; status: number; body: Record<string, unknown> }, createGym: boolean): unknown };

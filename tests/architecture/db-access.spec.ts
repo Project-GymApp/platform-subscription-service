@@ -50,6 +50,7 @@ describe('architecture: database access', () => {
     expect(named(/\.system\(/)).toEqual([
       'messaging/relay.ts',
       'plans/plans.service.ts',
+      'signups/signup-steps.service.ts',
       'signups/signup.sweeper.ts',
       'signups/signup.worker.ts',
       'signups/signups.service.ts',

@@ -17,6 +17,7 @@ import { PlansService } from '../plans/plans.service';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
 import type { SignupDto } from './dto/signup.dto';
 import { SignUp } from './entities/sign-up.entity';
+import { SignupWorker } from './signup.worker';
 import type { SignupOptions } from './interfaces/signup-options.interface';
 import type { SignupState } from './interfaces/signup-state.interface';
 
@@ -42,9 +43,6 @@ export const LAPSED: QueryDeepPartialEntity<SignUp> = {
  */
 @Injectable()
 export class SignupsService {
-  /** Set by the worker module so `confirm` can start work at once. */
-  onConfirmed: () => void = () => undefined;
-
   constructor(
     private readonly config: ConfigService<AppConfig, true>,
     private readonly plans: PlansService,
@@ -53,6 +51,7 @@ export class SignupsService {
     private readonly limits: RateLimitService,
     private readonly metrics: Metrics,
     private readonly transaction: TenantTransaction,
+    private readonly worker: SignupWorker,
   ) {}
 
   async options(): Promise<SignupOptions> {
@@ -173,7 +172,7 @@ export class SignupsService {
       this.metrics.signUp('SETTING_UP');
       return 'SETTING_UP' as const;
     });
-    if (state === 'SETTING_UP') this.onConfirmed();
+    if (state === 'SETTING_UP') this.worker.kick();
     return state;
   }
 }

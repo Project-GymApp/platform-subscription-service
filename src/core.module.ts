@@ -9,6 +9,7 @@ import { PlansService } from './plans/plans.service';
 import { RateLimitModule } from './rate-limit/rate-limit.module';
 import { Keys } from './security/keys.service';
 import { SignupsService } from './signups/signups.service';
+import { SignupSteps } from './signups/signup-steps.service';
 import { SignupSweeper } from './signups/signup.sweeper';
 import { SignupWorker } from './signups/signup.worker';
 import { Reconciler } from './subscriptions/subscription.reconciler';
@@ -21,6 +22,7 @@ const PROVIDERS = [
   SubscriptionsService,
   Reconciler,
   SignupsService,
+  SignupSteps,
   SignupWorker,
   SignupSweeper,
   ReconcilerLifecycle,
