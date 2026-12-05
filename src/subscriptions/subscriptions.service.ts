@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error';
-import { type Tx, withTenant } from '../database/db';
-import { announce } from '../messaging/outbox';
+import type { EntityManager } from 'typeorm';
+import { TenantTransaction } from '../database/tenant-transaction.service';
+import { OutboxService } from '../messaging/outbox.service';
 import { Metrics } from '../observability/metrics';
 import type { Plan } from '../plans/interfaces/plan.interface';
 import { PlansService } from '../plans/plans.service';
@@ -51,11 +52,13 @@ export class SubscriptionsService {
   constructor(
     private readonly plans: PlansService,
     private readonly metrics: Metrics,
+    private readonly outbox: OutboxService,
+    private readonly transaction: TenantTransaction,
   ) {}
 
   async get(tenantId: string): Promise<Subscription | undefined> {
-    return withTenant(tenantId, async (tx) => {
-      const { rows } = await tx.query<Row>(`SELECT ${COLUMNS} FROM subscriptions WHERE tenant_id = $1`, [tenantId]);
+    return this.transaction.run(tenantId, async (em) => {
+      const rows: Row[] = await em.query(`SELECT ${COLUMNS} FROM subscriptions WHERE tenant_id = $1`, [tenantId]);
       return rows[0] ? toSubscription(rows[0]) : undefined;
     });
   }
@@ -72,23 +75,23 @@ export class SubscriptionsService {
     actor: Actor,
     opts: { requireOffered: boolean; terms?: Terms },
   ): Promise<{ subscription: Subscription; created: boolean }> {
-    return withTenant(tenantId, async (tx) => {
-      const plan = await this.plans.getIn(tx, planId);
+    return this.transaction.run(tenantId, async (em) => {
+      const plan = await this.plans.getIn(em, planId);
       if (!plan || (opts.requireOffered && plan.status !== 'OFFERED')) throw ApiError.unprocessable('plan-not-offered', 'That plan is not offered');
       const now = new Date();
-      const inserted = await tx.query<Row>(
+      const inserted: Row[] = await em.query(
         `INSERT INTO subscriptions (id, tenant_id, plan_id, period, state, started_at, terms_version, terms_accepted_at)
          VALUES ($1, $2, $3, $4, 'ACTIVE', $5, $6, $7)
          ON CONFLICT (tenant_id) DO NOTHING RETURNING ${COLUMNS}`,
         [randomUUID(), tenantId, planId, period, now, opts.terms?.version ?? null, opts.terms?.acceptedAt ?? null],
       );
-      if (!inserted.rows[0]) {
-        const { rows } = await tx.query<Row>(`SELECT ${COLUMNS} FROM subscriptions WHERE tenant_id = $1`, [tenantId]);
+      if (!inserted[0]) {
+        const rows: Row[] = await em.query(`SELECT ${COLUMNS} FROM subscriptions WHERE tenant_id = $1`, [tenantId]);
         return { subscription: toSubscription(rows[0]), created: false };
       }
-      const sub = toSubscription(inserted.rows[0]);
-      await this.record(tx, sub, 'ACTIVATED', undefined, plan, undefined, period, actor);
-      await announce(tx, { tenantId, eventType: 'subscription.activated', actorStaffId: null, payload: { tenantId, planName: plan.name } });
+      const sub = toSubscription(inserted[0]);
+      await this.record(em, sub, 'ACTIVATED', undefined, plan, undefined, period, actor);
+      await this.outbox.announce(em, { tenantId, eventType: 'subscription.activated', actorStaffId: null, payload: { tenantId, planName: plan.name } });
       this.metrics.change('ACTIVATED');
       return { subscription: sub, created: true };
     });
@@ -96,19 +99,21 @@ export class SubscriptionsService {
 
   /** Moves to another plan and/or period, effective at once (FR-013). */
   async change(tenantId: string, planId: string, period: Period, actor: Actor): Promise<Subscription> {
-    return withTenant(tenantId, async (tx) => {
-      const current = await this.lock(tx, tenantId);
+    return this.transaction.run(tenantId, async (em) => {
+      const current = await this.lock(em, tenantId);
       if (current.state === 'CANCELLED') throw ApiError.conflict('already-cancelled', 'The subscription is cancelled');
       if (current.planId === planId && current.period === period) throw ApiError.conflict('no-change', 'Already on that plan and period');
-      const [from, to] = await Promise.all([this.plans.getIn(tx, current.planId), this.plans.getIn(tx, planId)]);
+      // One connection: one query at a time.
+      const from = await this.plans.getIn(em, current.planId);
+      const to = await this.plans.getIn(em, planId);
       // Staying on a withdrawn plan and changing only the period is allowed; moving to one is not.
       if (!to || (to.status !== 'OFFERED' && current.planId !== planId)) throw ApiError.unprocessable('plan-not-offered', 'That plan is not offered');
-      const { rows } = await tx.query<Row>(
+      const [rows]: [Row[], number] = await em.query(
         `UPDATE subscriptions SET plan_id = $2, period = $3, updated_at = now() WHERE id = $1 RETURNING ${COLUMNS}`,
         [current.id, planId, period],
       );
-      await this.record(tx, current, 'CHANGED', from, to, current.period, period, actor);
-      await announce(tx, {
+      await this.record(em, current, 'CHANGED', from, to, current.period, period, actor);
+      await this.outbox.announce(em, {
         tenantId,
         eventType: 'subscription.changed',
         actorStaffId: actor.type === 'STAFF' ? actor.staffId : null,
@@ -121,16 +126,16 @@ export class SubscriptionsService {
 
   /** Cancels. The gym's suspension follows through the reconciler (R-607). */
   async cancel(tenantId: string, actor: Actor): Promise<Subscription> {
-    return withTenant(tenantId, async (tx) => {
-      const current = await this.lock(tx, tenantId);
+    return this.transaction.run(tenantId, async (em) => {
+      const current = await this.lock(em, tenantId);
       if (current.state === 'CANCELLED') throw ApiError.conflict('already-cancelled', 'The subscription is already cancelled');
-      const { rows } = await tx.query<Row>(
+      const [rows]: [Row[], number] = await em.query(
         `UPDATE subscriptions SET state = 'CANCELLED', updated_at = now() WHERE id = $1 RETURNING ${COLUMNS}`,
         [current.id],
       );
-      const plan = await this.plans.getIn(tx, current.planId);
-      await this.record(tx, current, 'CANCELLED', plan, undefined, current.period, undefined, actor);
-      await announce(tx, {
+      const plan = await this.plans.getIn(em, current.planId);
+      await this.record(em, current, 'CANCELLED', plan, undefined, current.period, undefined, actor);
+      await this.outbox.announce(em, {
         tenantId,
         eventType: 'subscription.cancelled',
         actorStaffId: actor.type === 'STAFF' ? actor.staffId : null,
@@ -143,19 +148,19 @@ export class SubscriptionsService {
 
   /** Virtue restores a cancelled subscription, optionally on another plan or period. */
   async restore(tenantId: string, actor: Actor, planId?: string, period?: Period): Promise<Subscription> {
-    return withTenant(tenantId, async (tx) => {
-      const current = await this.lock(tx, tenantId);
+    return this.transaction.run(tenantId, async (em) => {
+      const current = await this.lock(em, tenantId);
       if (current.state !== 'CANCELLED') throw ApiError.conflict('not-cancelled', 'The subscription is not cancelled');
       const toPlanId = planId ?? current.planId;
       const toPeriod = period ?? current.period;
-      const plan = await this.plans.getIn(tx, toPlanId);
+      const plan = await this.plans.getIn(em, toPlanId);
       if (!plan || (plan.status !== 'OFFERED' && toPlanId !== current.planId)) throw ApiError.unprocessable('plan-not-offered', 'That plan is not offered');
-      const { rows } = await tx.query<Row>(
+      const [rows]: [Row[], number] = await em.query(
         `UPDATE subscriptions SET state = 'ACTIVE', plan_id = $2, period = $3, updated_at = now() WHERE id = $1 RETURNING ${COLUMNS}`,
         [current.id, toPlanId, toPeriod],
       );
-      await this.record(tx, current, 'RESTORED', undefined, plan, current.period, toPeriod, actor);
-      await announce(tx, { tenantId, eventType: 'subscription.activated', actorStaffId: null, payload: { tenantId, planName: plan.name } });
+      await this.record(em, current, 'RESTORED', undefined, plan, current.period, toPeriod, actor);
+      await this.outbox.announce(em, { tenantId, eventType: 'subscription.activated', actorStaffId: null, payload: { tenantId, planName: plan.name } });
       this.metrics.change('RESTORED');
       return toSubscription(rows[0]);
     });
@@ -163,19 +168,19 @@ export class SubscriptionsService {
 
   /** Records that Organization acknowledged the suspension or its lifting; only if the state still wants it. */
   async markSuspension(tenantId: string, subscriptionId: string, state: State, value: 'APPLIED' | 'LIFTED'): Promise<void> {
-    await withTenant(tenantId, (tx) =>
-      tx.query(`UPDATE subscriptions SET gym_suspension = $3, updated_at = now() WHERE id = $1 AND state = $2`, [subscriptionId, state, value]),
+    await this.transaction.run(tenantId, (em) =>
+      em.query(`UPDATE subscriptions SET gym_suspension = $3, updated_at = now() WHERE id = $1 AND state = $2`, [subscriptionId, state, value]),
     );
   }
 
-  private async lock(tx: Tx, tenantId: string): Promise<Subscription> {
-    const { rows } = await tx.query<Row>(`SELECT ${COLUMNS} FROM subscriptions WHERE tenant_id = $1 FOR UPDATE`, [tenantId]);
+  private async lock(em: EntityManager, tenantId: string): Promise<Subscription> {
+    const rows: Row[] = await em.query(`SELECT ${COLUMNS} FROM subscriptions WHERE tenant_id = $1 FOR UPDATE`, [tenantId]);
     if (!rows[0]) throw ApiError.notFound();
     return toSubscription(rows[0]);
   }
 
   private async record(
-    tx: Tx,
+    em: EntityManager,
     sub: Subscription,
     kind: 'ACTIVATED' | 'CHANGED' | 'CANCELLED' | 'RESTORED',
     from: Plan | undefined,
@@ -185,7 +190,7 @@ export class SubscriptionsService {
     actor: Actor,
   ): Promise<void> {
     const shown = to && toPeriod ? priceFor(to, toPeriod) : null;
-    await tx.query(
+    await em.query(
       `INSERT INTO subscription_changes
          (id, tenant_id, subscription_id, kind, from_plan_id, to_plan_id, from_period, to_period, price_shown, currency, actor_type, actor_staff_id, occurred_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now())`,

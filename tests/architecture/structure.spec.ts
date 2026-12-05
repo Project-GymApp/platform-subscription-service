@@ -25,9 +25,7 @@ const VALIDATED_PROPERTY = /^\s+@(Is[A-Z]\w*|Matches|Min|Max|MinLength|MaxLength
 const EXPORTED_TYPE = /^export (interface|type) /m;
 
 /** Files not yet split; empties by T039, then this list goes. */
-const PENDING: string[] = [
-  'database/db.ts',
-];
+const PENDING: string[] = [];
 
 function violations(): string[] {
   return sources

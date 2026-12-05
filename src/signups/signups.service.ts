@@ -5,9 +5,9 @@ import { OrganizationClient } from '../clients/organization.client';
 import { requireAnswer } from '../clients/http';
 import { ApiError } from '../common/errors/api-error';
 import { type AppConfig, countrySettings } from '../config/app-config';
-import { type Tx, asSystem } from '../database/db';
-import { OutboxCipher } from '../messaging/outbox-cipher.service';
-import { requestDelivery } from '../messaging/outbox';
+import type { EntityManager } from 'typeorm';
+import { TenantTransaction } from '../database/tenant-transaction.service';
+import { OutboxService } from '../messaging/outbox.service';
 import { Metrics } from '../observability/metrics';
 import { PlansService } from '../plans/plans.service';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
@@ -33,9 +33,10 @@ export class SignupsService {
     private readonly config: ConfigService<AppConfig, true>,
     private readonly plans: PlansService,
     private readonly organization: OrganizationClient,
-    private readonly cipher: OutboxCipher,
+    private readonly outbox: OutboxService,
     private readonly limits: RateLimitService,
     private readonly metrics: Metrics,
+    private readonly transaction: TenantTransaction,
   ) {}
 
   async options(): Promise<SignupOptions> {
@@ -52,14 +53,14 @@ export class SignupsService {
    * answer -> 503: never "available" on a guess.
    */
   async available(slug: string): Promise<boolean> {
-    const held = await asSystem((tx) => this.held(tx, slug));
+    const held = await this.transaction.system((em) => this.held(em, slug));
     if (held) return false;
     const answer = requireAnswer(await this.organization.slugUsable(slug));
     return answer.outcome === 'ok' && answer.body.usable === true;
   }
 
-  private async held(tx: Tx, slug: string): Promise<boolean> {
-    const { rows } = await tx.query(`SELECT 1 FROM sign_ups WHERE slug_key = $1 AND state IN ('PENDING', 'SETTING_UP')`, [slugKey(slug)]);
+  private async held(em: EntityManager, slug: string): Promise<boolean> {
+    const rows: unknown[] = await em.query(`SELECT 1 FROM sign_ups WHERE slug_key = $1 AND state IN ('PENDING', 'SETTING_UP')`, [slugKey(slug)]);
     return rows.length > 0;
   }
 
@@ -77,15 +78,15 @@ export class SignupsService {
     // Before anything is held or sent: a throttled request costs nothing.
     const sourceHash = this.limits.hash(source);
     const emailHash = this.limits.hash(input.owner.email);
-    await asSystem((tx) => this.limits.checkSignup(tx, sourceHash, emailHash));
+    await this.transaction.system((em) => this.limits.checkSignup(em, sourceHash, emailHash));
     if (!(await this.available(input.slug))) throw ApiError.conflict('slug-taken', 'That short code is not available');
 
     const token = randomBytes(32).toString('base64url');
     const ttlMs = this.config.get('SIGNUP_TTL_HOURS', { infer: true }) * 3_600_000;
     const expiresAt = new Date(Date.now() + ttlMs);
     try {
-      await asSystem(async (tx) => {
-        await tx.query(
+      await this.transaction.system(async (em) => {
+        await em.query(
           `INSERT INTO sign_ups
              (id, state, slug, slug_key, gym_name, currency, timezone,
               owner_first_name, owner_last_name, owner_email, owner_document_type, owner_document_number,
@@ -98,9 +99,8 @@ export class SignupsService {
             input.planId, input.period, input.termsVersion, sha256(token), expiresAt, sourceHash, emailHash,
           ],
         );
-        await requestDelivery(
-          tx,
-          this.cipher,
+        await this.outbox.requestDelivery(
+          em,
           {
             type: 'SIGNUP_CONFIRMATION',
             to: input.owner.email.trim().toLowerCase(),
@@ -125,8 +125,8 @@ export class SignupsService {
    * expired and lapsed are one answer (R-611).
    */
   async confirm(token: string): Promise<SignupState> {
-    const state = await asSystem(async (tx) => {
-      const { rows } = await tx.query<{ id: string; state: SignupState; expires_at: Date }>(
+    const state = await this.transaction.system(async (em) => {
+      const rows: { id: string; state: SignupState; expires_at: Date }[] = await em.query(
         'SELECT id, state, expires_at FROM sign_ups WHERE confirmation_hash = $1 FOR UPDATE',
         [sha256(token)],
       );
@@ -134,11 +134,11 @@ export class SignupsService {
       if (!row || row.state === 'LAPSED') throw ApiError.gone('confirmation-invalid', 'This confirmation is not valid');
       if (row.state !== 'PENDING') return row.state;
       if (row.expires_at.getTime() <= Date.now()) {
-        await tx.query(`${LAPSE} WHERE id = $1`, [row.id]);
+        await em.query(`${LAPSE} WHERE id = $1`, [row.id]);
         this.metrics.signUp('LAPSED');
         throw ApiError.gone('confirmation-invalid', 'This confirmation is not valid');
       }
-      await tx.query(`UPDATE sign_ups SET state = 'SETTING_UP', confirmed_at = now(), next_attempt_at = NULL, updated_at = now() WHERE id = $1`, [row.id]);
+      await em.query(`UPDATE sign_ups SET state = 'SETTING_UP', confirmed_at = now(), next_attempt_at = NULL, updated_at = now() WHERE id = $1`, [row.id]);
       this.metrics.signUp('SETTING_UP');
       return 'SETTING_UP' as const;
     });

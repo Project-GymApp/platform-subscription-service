@@ -1,9 +1,9 @@
 import { createHmac } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { EntityManager } from 'typeorm';
 import { ApiError } from '../common/errors/api-error';
 import type { AppConfig } from '../config/app-config';
-import type { Tx } from '../database/db';
 
 /**
  * RateLimitService on the public surface (FR-007, research R-612).
@@ -29,10 +29,10 @@ export class RateLimitService {
   }
 
   /** Throws 429 when this source or this email has submitted too many sign-ups in the last hour. */
-  async checkSignup(tx: Tx, sourceHash: string, emailHash: string): Promise<void> {
+  async checkSignup(em: EntityManager, sourceHash: string, emailHash: string): Promise<void> {
     const perSource = this.config.get('SIGNUPS_PER_SOURCE_HOUR', { infer: true });
     const perEmail = this.config.get('SIGNUPS_PER_EMAIL_HOUR', { infer: true });
-    const { rows } = await tx.query<{ by_source: string; by_email: string }>(
+    const rows: { by_source: string; by_email: string }[] = await em.query(
       `SELECT count(*) FILTER (WHERE source_hash = $1) AS by_source,
               count(*) FILTER (WHERE email_hash = $2)  AS by_email
          FROM sign_ups WHERE created_at > now() - interval '1 hour'`,

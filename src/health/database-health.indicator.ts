@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { HealthIndicatorService } from '@nestjs/terminus';
 import { ConfigService } from '@nestjs/config';
 import type { AppConfig } from '../config/app-config';
-import { asPlatform } from '../database/db';
+import { TenantTransaction } from '../database/tenant-transaction.service';
 
 /**
  * Ready when this service's own database answers and no sign-up has sat in
@@ -15,13 +15,14 @@ export class DatabaseHealthIndicator {
   constructor(
     private readonly indicator: HealthIndicatorService,
     private readonly config: ConfigService<AppConfig, true>,
+    private readonly transaction: TenantTransaction,
   ) {}
 
   async isHealthy(key: string) {
     const check = this.indicator.check(key);
     try {
-      const { rows } = await asPlatform((tx) =>
-        tx.query<{ stuck: boolean }>(
+      const rows: { stuck: boolean }[] = await this.transaction.platform((em) =>
+        em.query(
           `SELECT EXISTS (SELECT 1 FROM sign_ups
                            WHERE state = 'SETTING_UP' AND updated_at < now() - make_interval(mins => $1)) AS stuck`,
           [this.config.get('STUCK_AFTER_MINUTES', { infer: true })],

@@ -2,7 +2,7 @@ import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@n
 import { ConfigService } from '@nestjs/config';
 import { ApiError } from '../common/errors/api-error';
 import type { AppConfig } from '../config/app-config';
-import { asPlatform } from '../database/db';
+import { TenantTransaction } from '../database/tenant-transaction.service';
 import { OperatorOnly } from '../common/decorators/operator-only.decorator';
 import { ListSignupsDto } from './dto/list-signups.dto';
 import { SignupWorker } from './signup.worker';
@@ -83,6 +83,7 @@ export class OperatorSignupsController {
   constructor(
     private readonly config: ConfigService<AppConfig, true>,
     private readonly worker: SignupWorker,
+    private readonly transaction: TenantTransaction,
   ) {}
 
   @Get()
@@ -95,17 +96,17 @@ export class OperatorSignupsController {
       if (!at || !id) throw ApiError.badRequest(['cursor']);
       after = [at, id];
     }
-    const rows = await asPlatform(async (tx) =>
+    const rows = await this.transaction.platform(async (em) =>
       (
-        await tx.query<Row>(
+        (await em.query(
           `SELECT * FROM (SELECT ${COLUMNS} FROM sign_ups) s
             WHERE ($2::text IS NULL OR state = $2)
               AND ($3::boolean IS NULL OR stuck = $3)
               AND ($4::timestamptz IS NULL OR (created_at, id) < ($4::timestamptz, $5::uuid))
             ORDER BY created_at DESC, id DESC LIMIT $6`,
           [stuckAfter, q.state ?? null, q.stuck === undefined ? null : q.stuck === 'true', after?.[0] ?? null, after?.[1] ?? null, limit + 1],
-        )
-      ).rows,
+        )) as Row[]
+      ),
     );
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
@@ -118,7 +119,7 @@ export class OperatorSignupsController {
   @Get(':id')
   async get(@Param('id', new ParseUUIDPipe()) id: string) {
     const stuckAfter = this.config.get('STUCK_AFTER_MINUTES', { infer: true });
-    const { rows } = await asPlatform((tx) => tx.query<Row>(`SELECT ${COLUMNS} FROM sign_ups WHERE id = $2`, [stuckAfter, id]));
+    const rows: Row[] = await this.transaction.platform((em) => em.query(`SELECT ${COLUMNS} FROM sign_ups WHERE id = $2`, [stuckAfter, id]));
     if (!rows[0]) throw ApiError.notFound();
     return view(rows[0]);
   }
@@ -128,12 +129,12 @@ export class OperatorSignupsController {
   @HttpCode(200)
   async resume(@Param('id', new ParseUUIDPipe()) id: string) {
     const stuckAfter = this.config.get('STUCK_AFTER_MINUTES', { infer: true });
-    const row = await asPlatform(async (tx) => {
-      const cur = await tx.query<{ state: string }>('SELECT state FROM sign_ups WHERE id = $1 FOR UPDATE', [id]);
-      if (!cur.rows[0]) throw ApiError.notFound();
-      if (cur.rows[0].state !== 'FAILED' && cur.rows[0].state !== 'SETTING_UP') throw ApiError.conflict('not-resumable', 'Only a failed or setting-up sign-up can be resumed');
+    const row = await this.transaction.platform(async (em) => {
+      const cur: { state: string }[] = await em.query('SELECT state FROM sign_ups WHERE id = $1 FOR UPDATE', [id]);
+      if (!cur[0]) throw ApiError.notFound();
+      if (cur[0].state !== 'FAILED' && cur[0].state !== 'SETTING_UP') throw ApiError.conflict('not-resumable', 'Only a failed or setting-up sign-up can be resumed');
       try {
-        await tx.query(
+        await em.query(
           `UPDATE sign_ups SET state = 'SETTING_UP', failure_reason = NULL, next_attempt_at = NULL, attempts = 0, updated_at = now() WHERE id = $1`,
           [id],
         );
@@ -142,7 +143,7 @@ export class OperatorSignupsController {
         if ((err as { code?: string }).code === '23505') throw ApiError.conflict('slug-taken', 'Its short code is held by another sign-up');
         throw err;
       }
-      return (await tx.query<Row>(`SELECT ${COLUMNS} FROM sign_ups WHERE id = $2`, [stuckAfter, id])).rows[0];
+      return ((await em.query(`SELECT ${COLUMNS} FROM sign_ups WHERE id = $2`, [stuckAfter, id])) as Row[])[0];
     });
     this.worker.kick();
     return view(row);

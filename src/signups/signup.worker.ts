@@ -6,9 +6,8 @@ import { PeopleClient } from '../clients/people.client';
 import type { Answer } from '../clients/interfaces/answer.interface';
 import { problemSlug } from '../clients/http';
 import type { AppConfig } from '../config/app-config';
-import { asSystem } from '../database/db';
-import { OutboxCipher } from '../messaging/outbox-cipher.service';
-import { requestDelivery } from '../messaging/outbox';
+import { TenantTransaction } from '../database/tenant-transaction.service';
+import { OutboxService } from '../messaging/outbox.service';
 import { Logger, errorCode } from '../observability/logging';
 import { Metrics } from '../observability/metrics';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
@@ -69,7 +68,8 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly auth: AuthClient,
     private readonly subscriptions: SubscriptionsService,
     private readonly signups: SignupsService,
-    private readonly cipher: OutboxCipher,
+    private readonly outbox: OutboxService,
+    private readonly transaction: TenantTransaction,
     private readonly metrics: Metrics,
   ) {}
 
@@ -108,8 +108,8 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private async claim(): Promise<Row | undefined> {
-    return asSystem(async (tx) => {
-      const { rows } = await tx.query<Row>(
+    return this.transaction.system(async (em) => {
+      const [rows]: [Row[], number] = await em.query(
         `UPDATE sign_ups SET next_attempt_at = now() + make_interval(secs => $1)
           WHERE id = (SELECT id FROM sign_ups
                        WHERE state = 'SETTING_UP' AND (next_attempt_at IS NULL OR next_attempt_at <= now())
@@ -179,8 +179,8 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
         case 'SUBSCRIBED': {
           const a = await this.organization.completeGym(row.id, row.tenant_id!, row.staff_id!);
           if (a.outcome !== 'ok') return this.classify('complete-gym', a, false);
-          await asSystem((tx) =>
-            tx.query(
+          await this.transaction.system((em) =>
+            em.query(
               `UPDATE sign_ups SET state = 'DONE', step = 'DONE', next_attempt_at = NULL, updated_at = now(),
                       owner_first_name = NULL, owner_last_name = NULL, owner_email = NULL,
                       owner_document_type = NULL, owner_document_number = NULL
@@ -201,8 +201,8 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private async record(row: Row, step: Step, set: { tenant_id?: string; staff_id?: string }) {
-    await asSystem((tx) =>
-      tx.query(
+    await this.transaction.system((em) =>
+      em.query(
         `UPDATE sign_ups SET step = $2, tenant_id = COALESCE($3, tenant_id), staff_id = COALESCE($4, staff_id),
                 attempts = 0, next_attempt_at = NULL, updated_at = now() WHERE id = $1`,
         [row.id, step, set.tenant_id ?? null, set.staff_id ?? null],
@@ -233,20 +233,19 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
     const secs = BACKOFF_S[Math.min(row.attempts, BACKOFF_S.length - 1)];
     const jittered = secs * (0.8 + Math.random() * 0.4);
     // updated_at is NOT touched: a sign-up that cannot advance must look stuck (FR-008).
-    await asSystem((tx) =>
-      tx.query(`UPDATE sign_ups SET attempts = attempts + 1, next_attempt_at = now() + make_interval(secs => $2) WHERE id = $1`, [row.id, jittered]),
+    await this.transaction.system((em) =>
+      em.query(`UPDATE sign_ups SET attempts = attempts + 1, next_attempt_at = now() + make_interval(secs => $2) WHERE id = $1`, [row.id, jittered]),
     );
   }
 
   private async fail(row: Row, reason: Reason): Promise<void> {
-    await asSystem(async (tx) => {
-      await tx.query(
+    await this.transaction.system(async (em) => {
+      await em.query(
         `UPDATE sign_ups SET state = 'FAILED', failure_reason = $2, next_attempt_at = NULL, updated_at = now() WHERE id = $1`,
         [row.id, reason],
       );
-      await requestDelivery(
-        tx,
-        this.cipher,
+      await this.outbox.requestDelivery(
+        em,
         {
           type: 'SIGNUP_FAILED',
           to: row.owner_email,

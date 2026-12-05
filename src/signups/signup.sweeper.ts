@@ -1,5 +1,5 @@
 import { Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
-import { asSystem } from '../database/db';
+import { TenantTransaction } from '../database/tenant-transaction.service';
 import { Logger, errorCode } from '../observability/logging';
 import { Metrics } from '../observability/metrics';
 import { LAPSE } from './signups.service';
@@ -17,7 +17,10 @@ export class SignupSweeper implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
   private readonly log = new Logger('signup-sweeper');
 
-  constructor(private readonly metrics: Metrics) {}
+  constructor(
+    private readonly metrics: Metrics,
+    private readonly transaction: TenantTransaction,
+  ) {}
 
   onApplicationBootstrap(): void {
     this.timer = setInterval(() => void this.sweep(), EVERY_MS);
@@ -30,9 +33,9 @@ export class SignupSweeper implements OnApplicationBootstrap, OnModuleDestroy {
 
   async sweep(): Promise<number> {
     try {
-      const { rowCount } = await asSystem((tx) => tx.query(`${LAPSE} WHERE state = 'PENDING' AND expires_at <= now()`));
-      for (let i = 0; i < (rowCount ?? 0); i++) this.metrics.signUp('LAPSED');
-      return rowCount ?? 0;
+      const [, rowCount]: [unknown[], number] = await this.transaction.system((em) => em.query(`${LAPSE} WHERE state = 'PENDING' AND expires_at <= now()`));
+      for (let i = 0; i < rowCount; i++) this.metrics.signUp('LAPSED');
+      return rowCount;
     } catch (err) {
       this.log.warn('lapse pass failed', { detail: errorCode(err) });
       return 0;

@@ -3,9 +3,9 @@ import { join, relative } from 'node:path';
 
 /**
  * Rules held as code (research R-602, R-607, R-608): no DELETE anywhere; the
- * five tables and no more; `asPlatform` (the one read across gyms) only where
- * no single gym applies; `asSystem` likewise; peers reached only through
- * src/clients; and no outbound call while a transaction is open (001 FR-242).
+ * five tables and no more; peers reached only through src/clients; and no
+ * outbound call while a transaction is open (001 FR-242). Where `system()` and
+ * `platform()` may be used is held by db-access.spec.ts.
  */
 const SRC = join(__dirname, '..', '..', 'src');
 const MIGRATIONS = join(__dirname, '..', '..', 'src', 'database', 'migrations', 'sql');
@@ -58,16 +58,6 @@ describe('architecture', () => {
     expect(sources.filter(({ text }) => /@(Delete|All)\(/.test(text)).map((s) => s.path)).toEqual([]);
   });
 
-  it('uses asPlatform only in the sign-up operator list, the reconciler and readiness', () => {
-    const users = sources.filter(({ path, text }) => path !== 'database/db.ts' && /\basPlatform\(/.test(text)).map((s) => s.path).sort();
-    expect(users).toEqual(['health/database-health.indicator.ts', 'signups/signups-operator.controller.ts', 'subscriptions/subscription.reconciler.ts']);
-  });
-
-  it('uses asSystem only for tenantless tables and workers', () => {
-    const users = sources.filter(({ path, text }) => path !== 'database/db.ts' && /\basSystem\(/.test(text)).map((s) => s.path).sort();
-    expect(users).toEqual(['messaging/relay.ts', 'plans/plans.service.ts', 'signups/signup.sweeper.ts', 'signups/signup.worker.ts', 'signups/signups.service.ts']);
-  });
-
   it('reaches other services only through src/clients', () => {
     expect(sources.filter(({ path, text }) => !path.startsWith('clients/') && /\bfetch\(/.test(text)).map((s) => s.path)).toEqual([]);
   });
@@ -75,13 +65,13 @@ describe('architecture', () => {
   it('calls no peer inside a transaction (001 FR-242)', () => {
     const outbound = /\b(this\.(organization|people|auth|caller)\b|this\.tokens\b|call\(|fetch\()/;
     const offenders = sources.flatMap(({ path, text }) =>
-      callBodies(text, /\b(withTenant|asSystem|asPlatform)\(/g).filter((b) => outbound.test(b)).map(() => path));
+      callBodies(text, /\btransaction\.(run|system|platform)\(/g).filter((b) => outbound.test(b)).map(() => path));
     expect(offenders).toEqual([]);
   });
 
-  it('writes no gym-scoped table outside withTenant, and no event outside a transaction that changes state', () => {
+  it('writes no gym-scoped table outside run(), and no event outside a transaction that changes state', () => {
     const offenders = sources.filter(({ path, text }) =>
-      !['subscriptions/subscriptions.service.ts', 'database/db.ts'].includes(path) && /\b(INSERT INTO|UPDATE)\s+subscription(s|_changes)\b/.test(text)).map((s) => s.path);
+      path !== 'subscriptions/subscriptions.service.ts' &&/\b(INSERT INTO|UPDATE)\s+subscription(s|_changes)\b/.test(text)).map((s) => s.path);
     expect(offenders).toEqual([]);
   });
 });
