@@ -1,6 +1,8 @@
 import { ApiError } from '../common/errors/api-error';
 import { outboundTraceparent } from '../observability/correlation';
 import { Logger, errorCode } from '../observability/logging';
+import type { Answer } from './interfaces/answer.interface';
+import type { CallOptions } from './interfaces/call-options.interface';
 
 /**
  * One call to another service's contract (plan R-604, R-606): a timeout, NO retry
@@ -12,22 +14,6 @@ import { Logger, errorCode } from '../observability/logging';
  *
  * Never called inside a transaction (tests/architecture/no-call-in-transaction).
  */
-export type Outcome = 'ok' | 'refused' | 'transient';
-
-export interface Answer {
-  readonly outcome: Outcome;
-  readonly status: number;
-  readonly body: Record<string, unknown>;
-}
-
-export interface CallOptions {
-  readonly dependency: string;
-  readonly timeoutMs: number;
-  readonly method: 'GET' | 'POST' | 'PUT' | 'DELETE';
-  readonly headers: Record<string, string>;
-  readonly body?: unknown;
-}
-
 const log = new Logger('dependency');
 
 export async function call(url: string, opts: CallOptions): Promise<Answer> {

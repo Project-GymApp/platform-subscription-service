@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Peers } from '../clients/peers';
+import { OrganizationClient } from '../clients/organization.client';
 import { asPlatform } from '../database/db';
 import { Logger, errorCode } from '../observability/logging';
 import type { Subscription } from './interfaces/subscription.interface';
@@ -26,7 +26,7 @@ export class Reconciler {
   private readonly log = new Logger('reconciler');
 
   constructor(
-    private readonly peers: Peers,
+    private readonly organization: OrganizationClient,
     private readonly subscriptions: SubscriptionsService,
   ) {}
 
@@ -43,7 +43,7 @@ export class Reconciler {
   async reconcile(sub: Subscription): Promise<boolean> {
     const want = sub.state === 'CANCELLED' ? 'APPLIED' : 'LIFTED';
     if (sub.gymSuspension === want) return true;
-    const answer = want === 'APPLIED' ? await this.peers.suspend(sub.tenantId) : await this.peers.lift(sub.tenantId);
+    const answer = want === 'APPLIED' ? await this.organization.suspend(sub.tenantId) : await this.organization.lift(sub.tenantId);
     if (answer.outcome !== 'ok') {
       if (answer.outcome === 'refused') this.log.error('organization refused a suspension change', { tenantId: sub.tenantId, detail: String(answer.status) });
       return false;

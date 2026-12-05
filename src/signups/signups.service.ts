@@ -1,16 +1,16 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Peers } from '../clients/peers';
+import { OrganizationClient } from '../clients/organization.client';
 import { requireAnswer } from '../clients/http';
 import { ApiError } from '../common/errors/api-error';
 import { type AppConfig, countrySettings } from '../config/app-config';
 import { type Tx, asSystem } from '../database/db';
-import { OutboxCipher } from '../messaging/cipher';
+import { OutboxCipher } from '../messaging/outbox-cipher.service';
 import { requestDelivery } from '../messaging/outbox';
 import { Metrics } from '../observability/metrics';
 import { PlansService } from '../plans/plans.service';
-import { Limits } from '../ratelimit/limits';
+import { RateLimitService } from '../rate-limit/rate-limit.service';
 import type { SignupDto } from './dto/signup.dto';
 import type { SignupOptions } from './interfaces/signup-options.interface';
 import type { SignupState } from './interfaces/signup-state.interface';
@@ -32,9 +32,9 @@ export class SignupsService {
   constructor(
     private readonly config: ConfigService<AppConfig, true>,
     private readonly plans: PlansService,
-    private readonly peers: Peers,
+    private readonly organization: OrganizationClient,
     private readonly cipher: OutboxCipher,
-    private readonly limits: Limits,
+    private readonly limits: RateLimitService,
     private readonly metrics: Metrics,
   ) {}
 
@@ -54,7 +54,7 @@ export class SignupsService {
   async available(slug: string): Promise<boolean> {
     const held = await asSystem((tx) => this.held(tx, slug));
     if (held) return false;
-    const answer = requireAnswer(await this.peers.slugUsable(slug));
+    const answer = requireAnswer(await this.organization.slugUsable(slug));
     return answer.outcome === 'ok' && answer.body.usable === true;
   }
 

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
-import { Limits } from '../ratelimit/limits';
+import { RateLimitService } from '../rate-limit/rate-limit.service';
 import { publicPlan } from '../subscriptions/subscriptions.mapper';
 import { ConfirmSignupDto } from './dto/confirm-signup.dto';
 import { SLUG, SignupDto } from './dto/signup.dto';
@@ -17,7 +17,7 @@ import { SignupsService } from './signups.service';
 export class PublicSignupController {
   constructor(
     private readonly signups: SignupsService,
-    private readonly limits: Limits,
+    private readonly limits: RateLimitService,
   ) {}
 
   @Get('signup-options')

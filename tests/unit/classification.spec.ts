@@ -1,5 +1,5 @@
 import { ApiError } from '../../src/common/errors/api-error';
-import { Limits } from '../../src/ratelimit/limits';
+import { RateLimitService } from '../../src/rate-limit/rate-limit.service';
 import { SignupWorker } from '../../src/signups/signup.worker';
 
 /** The sign-up failure classification and the public read window: pure rules, no database. */
@@ -32,7 +32,7 @@ describe('sign-up classification', () => {
 });
 
 describe('public read window', () => {
-  const limits = new Limits({ get: (k: string) => (k === 'RATE_LIMIT_KEY' ? 'k'.repeat(16) : 10) } as never);
+  const limits = new RateLimitService({ get: (k: string) => (k === 'RATE_LIMIT_KEY' ? 'k'.repeat(16) : 10) } as never);
   const T0 = 1_700_000_000_000;
 
   it('allows 300 an hour per source, then 429 with the time left', () => {

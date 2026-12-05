@@ -1,23 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import type { Tx } from '../database/db';
 import { outboundTraceparent } from '../observability/correlation';
-import type { OutboxCipher } from './cipher';
+import type { Announcement } from './interfaces/announcement.interface';
+import type { DeliveryPayload } from './interfaces/delivery-payload.interface';
+import type { OutboxCipher } from './outbox-cipher.service';
 
 /**
  * Writes into `outbox` inside the caller's transaction, so a message exists
  * exactly when the change does (001 FR-039, research R-616). The row holds
  * 001's whole envelope; absent values are JSON null, never "".
  */
-export type SubscriptionEvent = 'subscription.activated' | 'subscription.changed' | 'subscription.cancelled';
-
-export interface Announcement {
-  readonly tenantId: string;
-  readonly eventType: SubscriptionEvent;
-  /** The acting staff member; null for the operator and for sign-up (SYSTEM). */
-  readonly actorStaffId: string | null;
-  readonly payload: Record<string, unknown>;
-}
-
 export async function announce(tx: Tx, a: Announcement): Promise<string> {
   const eventId = randomUUID();
   const occurredAt = new Date();
@@ -38,17 +30,6 @@ export async function announce(tx: Tx, a: Announcement): Promise<string> {
     [eventId, a.tenantId, a.eventType, JSON.stringify(envelope), occurredAt],
   );
   return eventId;
-}
-
-/** The two pre-tenant message types (research R-610, 005 C20 amendment). */
-export type SignupMessage = 'SIGNUP_CONFIRMATION' | 'SIGNUP_FAILED';
-
-export interface DeliveryPayload {
-  readonly type: SignupMessage;
-  readonly to: string;
-  readonly variables: Record<string, string>;
-  readonly capability?: string;
-  readonly capabilityExpiresAt?: string;
 }
 
 /**

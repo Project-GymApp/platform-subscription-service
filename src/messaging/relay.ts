@@ -4,8 +4,8 @@ import { Logger, errorCode } from '../observability/logging';
 import { outboundTraceparent } from '../observability/correlation';
 import { Metrics } from '../observability/metrics';
 import { Broker } from './broker';
-import { OutboxCipher } from './cipher';
-import type { DeliveryPayload } from './outbox';
+import { OutboxCipher } from './outbox-cipher.service';
+import type { DeliveryPayload } from './interfaces/delivery-payload.interface';
 import { NOTIFICATION_EXCHANGE, SEND_ROUTING_KEY, SUBSCRIPTION_EXCHANGE } from './topology';
 
 /**

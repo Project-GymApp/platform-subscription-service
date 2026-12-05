@@ -6,7 +6,7 @@ import type { AppConfig } from '../config/app-config';
 import type { Tx } from '../database/db';
 
 /**
- * Limits on the public surface (FR-007, research R-612).
+ * RateLimitService on the public surface (FR-007, research R-612).
  *
  * Sign-up submissions are counted from rows already stored - no cache, no extra
  * store - by keyed hash, so no raw address or source is kept for it. The two
@@ -18,7 +18,7 @@ const HOUR_MS = 3_600_000;
 const READS_PER_HOUR = 300;
 
 @Injectable()
-export class Limits {
+export class RateLimitService {
   private readonly reads = new Map<string, number[]>();
 
   constructor(private readonly config: ConfigService<AppConfig, true>) {}

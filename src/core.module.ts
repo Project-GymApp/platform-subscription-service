@@ -1,13 +1,12 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { Peers } from './clients/peers';
-import { ServiceTokenClient } from './clients/service-token.client';
+import { ClientsModule } from './clients/clients.module';
 import { loadConfig } from './config/app-config';
 import { DatabaseModule } from './database/database.module';
 import { MessagingModule } from './messaging/messaging.module';
 import { ObservabilityModule } from './observability/observability.module';
 import { PlansService } from './plans/plans.service';
-import { Limits } from './ratelimit/limits';
+import { RateLimitModule } from './rate-limit/rate-limit.module';
 import { Keys } from './security/keys.service';
 import { SignupsService } from './signups/signups.service';
 import { SignupSweeper } from './signups/signup.sweeper';
@@ -18,12 +17,9 @@ import { SubscriptionsService } from './subscriptions/subscriptions.service';
 
 const PROVIDERS = [
   Keys,
-  ServiceTokenClient,
-  Peers,
   PlansService,
   SubscriptionsService,
   Reconciler,
-  Limits,
   SignupsService,
   SignupWorker,
   SignupSweeper,
@@ -44,6 +40,8 @@ export class CoreModule {
         ObservabilityModule,
         DatabaseModule,
         MessagingModule,
+        ClientsModule,
+        RateLimitModule,
         ...extra,
       ],
       providers: PROVIDERS,

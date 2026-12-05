@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { AppConfig } from '../config/app-config';
 import { ObservabilityModule } from '../observability/observability.module';
 import { Broker } from './broker';
-import { OutboxCipher } from './cipher';
+import { OutboxCipher } from './outbox-cipher.service';
 import { Relay } from './relay';
 
 /** The broker connection, the outbox cipher and the relay, once per process; stopped before the pool closes. */

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import { Peers } from '../clients/peers';
+import { OrganizationClient } from '../clients/organization.client';
 import { requireAnswer } from '../clients/http';
 import { ApiError } from '../common/errors/api-error';
 import { PlansService } from '../plans/plans.service';
@@ -25,7 +25,7 @@ export class OperatorSubscriptionController {
     private readonly subscriptions: SubscriptionsService,
     private readonly plans: PlansService,
     private readonly reconciler: Reconciler,
-    private readonly peers: Peers,
+    private readonly organization: OrganizationClient,
   ) {}
 
   @Get()
@@ -40,7 +40,7 @@ export class OperatorSubscriptionController {
     const existing = await this.subscriptions.get(tenantId);
     if (!existing) {
       // A typo must not create a subscription for nothing (R-618).
-      const gym = requireAnswer(await this.peers.tenantStatus(tenantId));
+      const gym = requireAnswer(await this.organization.tenantStatus(tenantId));
       if (gym.outcome !== 'ok') throw ApiError.notFound();
     }
     const { subscription, created } = await this.subscriptions.activate(tenantId, dto.planId, dto.period, { type: 'OPERATOR' }, { requireOffered: true });

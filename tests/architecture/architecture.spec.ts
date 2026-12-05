@@ -73,7 +73,7 @@ describe('architecture', () => {
   });
 
   it('calls no peer inside a transaction (001 FR-242)', () => {
-    const outbound = /\b(this\.peers\b|peers\.|this\.tokens\b|call\(|fetch\()/;
+    const outbound = /\b(this\.(organization|people|auth|caller)\b|this\.tokens\b|call\(|fetch\()/;
     const offenders = sources.flatMap(({ path, text }) =>
       callBodies(text, /\b(withTenant|asSystem|asPlatform)\(/g).filter((b) => outbound.test(b)).map(() => path));
     expect(offenders).toEqual([]);

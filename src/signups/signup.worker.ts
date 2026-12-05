@@ -1,10 +1,13 @@
 import { Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Peers } from '../clients/peers';
-import { type Answer, problemSlug } from '../clients/http';
+import { AuthClient } from '../clients/auth.client';
+import { OrganizationClient } from '../clients/organization.client';
+import { PeopleClient } from '../clients/people.client';
+import type { Answer } from '../clients/interfaces/answer.interface';
+import { problemSlug } from '../clients/http';
 import type { AppConfig } from '../config/app-config';
 import { asSystem } from '../database/db';
-import { OutboxCipher } from '../messaging/cipher';
+import { OutboxCipher } from '../messaging/outbox-cipher.service';
 import { requestDelivery } from '../messaging/outbox';
 import { Logger, errorCode } from '../observability/logging';
 import { Metrics } from '../observability/metrics';
@@ -61,7 +64,9 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
 
   constructor(
     private readonly config: ConfigService<AppConfig, true>,
-    private readonly peers: Peers,
+    private readonly organization: OrganizationClient,
+    private readonly people: PeopleClient,
+    private readonly auth: AuthClient,
     private readonly subscriptions: SubscriptionsService,
     private readonly signups: SignupsService,
     private readonly cipher: OutboxCipher,
@@ -138,14 +143,14 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
     try {
       switch (row.step) {
         case 'NONE': {
-          const a = await this.peers.createGym(row.id, { slug: row.slug, name: row.gym_name, currency: row.currency, timezone: row.timezone });
+          const a = await this.organization.createGym(row.id, { slug: row.slug, name: row.gym_name, currency: row.currency, timezone: row.timezone });
           if (a.outcome !== 'ok') return this.classify('create-gym', a, true);
           const tenantId = a.body.tenantId;
           if (typeof tenantId !== 'string') return this.classify('create-gym', { ...a, outcome: 'refused' }, false);
           return this.record(row, 'TENANT_CREATED', { tenant_id: tenantId });
         }
         case 'TENANT_CREATED': {
-          const a = await this.peers.createOwner(row.id, row.tenant_id!, {
+          const a = await this.people.createOwner(row.id, row.tenant_id!, {
             documentType: row.owner_document_type,
             documentNumber: row.owner_document_number,
             firstName: row.owner_first_name,
@@ -159,7 +164,7 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
           return this.record(row, 'OWNER_CREATED', { staff_id: staffId });
         }
         case 'OWNER_CREATED': {
-          const a = await this.peers.createAccess(row.tenant_id!, row.staff_id!, row.owner_email, row.owner_first_name);
+          const a = await this.auth.createAccess(row.tenant_id!, row.staff_id!, row.owner_email, row.owner_first_name);
           if (a.outcome !== 'ok') return this.classify('create-access', a, false);
           return this.record(row, 'ACCESS_CREATED', {});
         }
@@ -172,7 +177,7 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
           return this.record(row, 'SUBSCRIBED', {});
         }
         case 'SUBSCRIBED': {
-          const a = await this.peers.completeGym(row.id, row.tenant_id!, row.staff_id!);
+          const a = await this.organization.completeGym(row.id, row.tenant_id!, row.staff_id!);
           if (a.outcome !== 'ok') return this.classify('complete-gym', a, false);
           await asSystem((tx) =>
             tx.query(
