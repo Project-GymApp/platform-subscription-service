@@ -93,6 +93,17 @@ export class TestIssuer {
       .sign(this.key);
   }
 
+  /** A client session (013): `client`, and no staff, perms, audience or token_use. */
+  clientSession(tenantId: string, clientId: string = randomUUID()): Promise<string> {
+    return new SignJWT({ tenant: tenantId, client: clientId })
+      .setProtectedHeader({ alg: 'RS256', typ: 'JWT', kid: 'test-1' })
+      .setIssuer('virtue-auth')
+      .setSubject(randomUUID())
+      .setIssuedAt()
+      .setExpirationTime('10m')
+      .sign(this.key);
+  }
+
   /** A staff session: no audience, no scope, no token_use. */
   session(tenantId: string, perms: string[] = ALL_PERMS, staffId: string = randomUUID()): Promise<string> {
     return new SignJWT({ tenant: tenantId, staff: staffId, perms })
