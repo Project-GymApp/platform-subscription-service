@@ -37,8 +37,10 @@ describe('public sign-up surface', () => {
     expect(down.status).toBe(503);
   });
 
-  it('submit validates: stale terms, unknown country, bad period, malformed email', async () => {
+  it('submit validates: stale terms, stale policy, unknown country, bad period, malformed email', async () => {
     expect((await svc.call('POST', '/public/v1/signups', undefined, signupBody(planId, { termsVersion: '1999' }))).status).toBe(422);
+    const oldPolicy = await svc.call('POST', '/public/v1/signups', undefined, signupBody(planId, { privacyVersion: '1999' }));
+    expect([oldPolicy.status, oldPolicy.body.type]).toEqual([422, 'https://virtue.app/errors/privacy-version-stale']);
     expect((await svc.call('POST', '/public/v1/signups', undefined, signupBody(planId, { currency: 'USD' }))).status).toBe(422);
     expect((await svc.call('POST', '/public/v1/signups', undefined, signupBody(planId, { period: 'WEEKLY' }))).status).toBe(400);
     const b = signupBody(planId);

@@ -25,7 +25,7 @@ import type { SignupState } from './interfaces/signup-state.interface';
 export const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
 export const slugKey = (slug: string): string => slug.trim().toLowerCase();
 
-/** What lapsing sets: the state, and the owner's personal data dropped. */
+/** What lapsing sets: the state, and the owner's personal data and the correction secret dropped. */
 export const LAPSED: QueryDeepPartialEntity<SignUp> = {
   state: 'LAPSED',
   ownerFirstName: null,
@@ -33,8 +33,11 @@ export const LAPSED: QueryDeepPartialEntity<SignUp> = {
   ownerEmail: null,
   ownerDocumentType: null,
   ownerDocumentNumber: null,
+  correctionHash: null,
   updatedAt: () => 'now()',
 };
+
+const secret = (): string => randomBytes(32).toString('base64url');
 
 /**
  * Sign-up: a gym joining before it exists. Submitting
@@ -86,8 +89,11 @@ export class SignupsService {
     return em.existsBy(SignUp, { slugKey: slugKey(slug), state: In(['PENDING', 'SETTING_UP']) });
   }
 
-  /** Records the sign-up and asks for its confirmation email. Nothing is created elsewhere. */
-  async submit(input: SignupDto, source: string): Promise<void> {
+  /**
+   * Records the sign-up and asks for its confirmation email. Nothing is created elsewhere.
+   * Answers the secret that corrects it, kept only as a hash.
+   */
+  async submit(input: SignupDto, source: string): Promise<{ correction: string; expiresAt: Date }> {
     const plan = await this.plans.get(input.planId);
     if (!plan || plan.status !== 'OFFERED') throw ApiError.unprocessable('plan-not-offered', 'That plan is not offered');
     const country = countrySettings({ COUNTRY_SETTINGS: this.config.get('COUNTRY_SETTINGS', { infer: true }) });
@@ -97,13 +103,17 @@ export class SignupsService {
     if (input.termsVersion !== this.config.get('TERMS_VERSION', { infer: true })) {
       throw ApiError.unprocessable('terms-version-stale', 'The terms have changed; accept the current version');
     }
+    if (input.privacyVersion !== this.config.get('PRIVACY_VERSION', { infer: true })) {
+      throw ApiError.unprocessable('privacy-version-stale', 'The personal-data policy has changed; accept the current version');
+    }
     // Before anything is held or sent: a throttled request costs nothing.
     const sourceHash = this.limits.hash(source);
     const emailHash = this.limits.hash(input.owner.email);
     await this.transaction.system((em) => this.limits.checkSignup(em, sourceHash, emailHash));
     if (!(await this.available(input.slug))) throw ApiError.conflict('slug-taken', 'That short code is not available');
 
-    const token = randomBytes(32).toString('base64url');
+    const token = secret();
+    const correction = secret();
     const ttlMs = this.config.get('SIGNUP_TTL_HOURS', { infer: true }) * 3_600_000;
     const expiresAt = new Date(Date.now() + ttlMs);
     const email = input.owner.email.trim().toLowerCase();
@@ -127,23 +137,20 @@ export class SignupsService {
           period: input.period,
           termsVersion: input.termsVersion,
           termsAcceptedAt: () => 'now()',
+          privacyVersion: input.privacyVersion,
           confirmationHash: sha256(token),
+          correctionHash: sha256(correction),
           expiresAt,
           sourceHash,
           emailHash,
         });
         await em.insert(SignUpMessage, { id: randomUUID(), signUpId: id, sourceHash, emailHash });
-        await this.outbox.requestDelivery(
-          em,
-          {
-            type: 'SIGNUP_CONFIRMATION',
-            to: email,
-            variables: { gymName: input.gymName.trim(), gymSlug: input.slug.trim(), ownerFirstName: input.owner.firstName.trim() },
-            capability: token,
-            capabilityExpiresAt: expiresAt.toISOString(),
-          },
+        await this.askConfirmation(em, {
+          to: email,
+          token,
           expiresAt,
-        );
+          variables: { gymName: input.gymName.trim(), gymSlug: input.slug.trim(), ownerFirstName: input.owner.firstName.trim() },
+        });
       });
     } catch (err) {
       // Two people submitting the same free short code at once: the hold index decides.
@@ -151,6 +158,43 @@ export class SignupsService {
       throw err;
     }
     this.metrics.signUp('PENDING');
+    return { correction, expiresAt };
+  }
+
+  /**
+   * Sends the confirmation again, to another address if one is given, while the sign-up waits for it. The
+   * link sent before stops working; how long the short code is held does not move. The answer is the same
+   * whoever the address belongs to.
+   */
+  async correct(correction: string, email: string | undefined, source: string): Promise<{ expiresAt: Date }> {
+    return this.transaction.system(async (em) => {
+      const row = await em.findOne(SignUp, { where: { correctionHash: sha256(correction) }, lock: { mode: 'pessimistic_write' } });
+      if (!row || row.state !== 'PENDING' || row.expiresAt.getTime() <= Date.now()) {
+        throw ApiError.gone('correction-closed', 'This sign-up can no longer be corrected');
+      }
+      const to = email?.toLowerCase() ?? row.ownerEmail!;
+      const sourceHash = this.limits.hash(source);
+      const emailHash = this.limits.hash(to);
+      await this.limits.checkSignup(em, sourceHash, emailHash);
+      const token = secret();
+      await em.update(SignUp, { id: row.id }, { ownerEmail: to, emailHash, confirmationHash: sha256(token), updatedAt: () => 'now()' });
+      await em.insert(SignUpMessage, { id: randomUUID(), signUpId: row.id, sourceHash, emailHash });
+      await this.askConfirmation(em, {
+        to,
+        token,
+        expiresAt: row.expiresAt,
+        variables: { gymName: row.gymName, gymSlug: row.slug, ownerFirstName: row.ownerFirstName! },
+      });
+      return { expiresAt: row.expiresAt };
+    });
+  }
+
+  private async askConfirmation(em: EntityManager, m: { to: string; token: string; expiresAt: Date; variables: Record<string, string> }): Promise<void> {
+    await this.outbox.requestDelivery(
+      em,
+      { type: 'SIGNUP_CONFIRMATION', to: m.to, variables: m.variables, capability: m.token, capabilityExpiresAt: m.expiresAt.toISOString() },
+      m.expiresAt,
+    );
   }
 
   /**

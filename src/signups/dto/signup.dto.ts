@@ -15,4 +15,5 @@ export class SignupDto {
   @IsUUID() planId!: string;
   @IsIn(['MONTHLY', 'YEARLY']) period!: 'MONTHLY' | 'YEARLY';
   @IsString() @Length(1, 40) termsVersion!: string;
+  @IsString() @Length(1, 40) privacyVersion!: string;
 }

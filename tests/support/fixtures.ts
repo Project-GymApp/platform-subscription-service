@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { waitFor } from './wait';
-import { type RunningService, TERMS } from './service';
+import { PRIVACY, type RunningService, TERMS } from './service';
 
 let n = 0;
 /** A short code no other test has used, even in a reused database. */
@@ -35,13 +35,14 @@ export const signupBody = (planId: string, over: Record<string, unknown> = {}) =
   planId,
   period: 'MONTHLY',
   termsVersion: TERMS,
+  privacyVersion: PRIVACY,
   ...over,
 });
 
-/** The confirmation token the relay handed the (fake) broker for `to`. */
-export async function tokenFor(svc: RunningService, to: string): Promise<string> {
+/** The newest confirmation token the relay handed the (fake) broker for `to`, other than `after`. */
+export async function tokenFor(svc: RunningService, to: string, after?: string): Promise<string> {
   const msg = await waitFor(async () =>
-    svc.published.find((p) => p.body.eventType === 'notification.message.send' && p.body.payload?.type === 'SIGNUP_CONFIRMATION' && p.body.payload?.to === to),
+    svc.published.findLast((p) => p.body.eventType === 'notification.message.send' && p.body.payload?.type === 'SIGNUP_CONFIRMATION' && p.body.payload?.to === to && p.body.payload?.capability !== after),
   );
   if (!msg) throw new Error(`no SIGNUP_CONFIRMATION for ${to}`);
   return msg.body.payload.capability as string;

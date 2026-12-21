@@ -53,7 +53,8 @@ paths:
       operationId: submitSignup
       description: >
         Creates a PENDING sign-up and asks for the confirmation email. Creates nothing elsewhere. The
-        answer is identical for every well-formed request whose short code is free.
+        answer has the same shape for every well-formed request whose short code is free.
+        422: plan-not-offered, country-setting-not-offered, terms-version-stale, privacy-version-stale.
       requestBody:
         required: true
         content:
@@ -66,13 +67,49 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [status]
+                required: [status, correction, expiresAt]
                 additionalProperties: false
                 properties:
                   status: { type: string, enum: [CONFIRMATION_SENT] }
+                  correction: { type: string, description: 'The secret that corrects this sign-up; answered only here.' }
+                  expiresAt: { type: string, format: date-time }
         '400': { $ref: '#/components/responses/Malformed' }
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/TooMany' }
+
+  /public/v1/signups/correction:
+    post:
+      tags: [public]
+      operationId: correctSignup
+      description: >
+        Sends the confirmation again while the sign-up waits for it, to `email` if one is given; the earlier
+        link stops working and the expiry does not move. Counts towards the same limits as signing up. 410
+        correction-closed once confirmed, expired or unknown: one answer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correction]
+              properties:
+                correction: { type: string }
+                email: { type: string }
+      responses:
+        '202':
+          description: Confirmation email requested; identical whoever the address belongs to.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, expiresAt]
+                additionalProperties: false
+                properties:
+                  status: { type: string, enum: [CONFIRMATION_SENT] }
+                  expiresAt: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '410': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/TooMany' }
 
   /public/v1/signups/confirm:
@@ -656,7 +693,7 @@ components:
             url: { type: string }
     SignupRequest:
       type: object
-      required: [gymName, slug, currency, timezone, owner, planId, period, termsVersion]
+      required: [gymName, slug, currency, timezone, owner, planId, period, termsVersion, privacyVersion]
       properties:
         gymName: { type: string }
         slug: { type: string }
@@ -674,6 +711,7 @@ components:
         planId: { type: string, format: uuid }
         period: { type: string, enum: [MONTHLY, YEARLY] }
         termsVersion: { type: string }
+        privacyVersion: { type: string }
     Subscription:
       type: object
       required: [state, plan, period, price, since, termsVersion, suspension]

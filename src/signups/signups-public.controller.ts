@@ -3,6 +3,7 @@ import type { Request } from 'express';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
 import { publicPlan } from '../subscriptions/subscriptions.mapper';
 import { ConfirmSignupDto } from './dto/confirm-signup.dto';
+import { CorrectSignupDto } from './dto/correct-signup.dto';
 import { SLUG, SignupDto } from './dto/signup.dto';
 import { SignupsService } from './signups.service';
 
@@ -39,8 +40,14 @@ export class PublicSignupController {
   @Post('signups')
   @HttpCode(202)
   async submit(@Req() req: Request, @Body() dto: SignupDto) {
-    await this.signups.submit(dto, source(req));
-    return { status: 'CONFIRMATION_SENT' };
+    return { status: 'CONFIRMATION_SENT', ...(await this.signups.submit(dto, source(req))) };
+  }
+
+  @Post('signups/correction')
+  @HttpCode(202)
+  async correct(@Req() req: Request, @Body() dto: CorrectSignupDto) {
+    this.limits.checkRead(source(req));
+    return { status: 'CONFIRMATION_SENT', ...(await this.signups.correct(dto.correction, dto.email, source(req))) };
   }
 
   @Post('signups/confirm')

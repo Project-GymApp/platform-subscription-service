@@ -17,7 +17,7 @@ describe('sign-up flow (US1)', () => {
     const body = signupBody(planId);
     const res = await svc.call('POST', '/public/v1/signups', undefined, body);
     expect(res.status).toBe(202);
-    expect(res.body).toEqual({ status: 'CONFIRMATION_SENT' });
+    expect(res.body).toEqual({ status: 'CONFIRMATION_SENT', correction: expect.stringMatching(/^[\w-]{43}$/), expiresAt: expect.any(String) });
     expect(svc.peers.calls.filter((c) => c.method !== 'GET')).toHaveLength(before);
     expect(svc.peers.gyms.has(body.slug)).toBe(false);
 
