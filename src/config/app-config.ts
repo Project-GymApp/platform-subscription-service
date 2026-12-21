@@ -43,6 +43,8 @@ export class AppConfig {
   /** JSON array of { currency, timezone, label }: what the form offers. */
   @IsString() @MinLength(2) COUNTRY_SETTINGS = '[{"currency":"COP","timezone":"America/Bogota","label":"Colombia"}]';
   @IsString() @MinLength(1) OWNER_POSITION = 'Administrador';
+  /** Whose `X-Forwarded-For` is believed: Express's `trust proxy`, a comma-separated list of addresses or ranges. */
+  @IsString() @MinLength(1) TRUSTED_PROXIES = 'loopback';
   @PositiveInt() SIGNUP_TTL_HOURS = 24;
   @PositiveInt() STEP_TIMEOUT_MS = 5000;
   @PositiveInt() WORKER_POLL_MS = 5000;

@@ -1,6 +1,7 @@
 import { type DynamicModule, type INestApplication, type INestApplicationContext, Module, type Type } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ApiErrorFilter } from './common/filters/api-error.filter';
 import { validationPipe } from './common/pipes/validation.pipe';
 import type { AppConfig } from './config/app-config';
@@ -46,7 +47,9 @@ export async function serve(core: INestApplicationContext, ports?: { application
   };
   const open = async (modules: Type[], port: number, problemDetails: boolean): Promise<INestApplication> => {
     const root: DynamicModule = { module: ListenerModule, imports: [SharedModule.from(core), ...modules] };
-    const app = await NestFactory.create(root, { logger: false, abortOnError: false });
+    const app = await NestFactory.create<NestExpressApplication>(root, { logger: false, abortOnError: false });
+    // The limits count each visitor, not the proxy in front of them; an address a caller writes itself is not believed.
+    app.set('trust proxy', config.get('TRUSTED_PROXIES', { infer: true }));
     app.use(correlationMiddleware);
     app.useGlobalPipes(validationPipe());
     if (problemDetails) app.useGlobalFilters(new ApiErrorFilter());

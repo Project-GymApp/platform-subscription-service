@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { asOwner } from '../support/db';
 import { plan, signupBody, email } from '../support/fixtures';
 import { RunningService, TERMS } from '../support/service';
@@ -55,6 +56,22 @@ describe('public sign-up surface', () => {
       expect(Number(second.retryAfter)).toBeGreaterThan(0);
       expect((await limited.call('POST', '/public/v1/signups', undefined, signupBody(p))).status).toBe(202);
       expect((await limited.call('POST', '/public/v1/signups', undefined, signupBody(p))).status).toBe(429);
+    } finally {
+      await limited.stop();
+    }
+  });
+
+  it('counts each visitor behind the proxy, and does not believe an address the visitor writes', async () => {
+    const limited = await RunningService.start({ SIGNUPS_PER_SOURCE_HOUR: '1' });
+    try {
+      const p = (await plan(limited)).id;
+      const from = async (forwarded: string) =>
+        (await limited.call('POST', '/public/v1/signups', undefined, signupBody(p), { 'x-forwarded-for': forwarded })).status;
+      const [one, other] = [`2001:db8::${randomUUID().slice(0, 4)}:1`, `2001:db8::${randomUUID().slice(0, 4)}:2`];
+      expect(await from(one)).toBe(202);
+      expect(await from(other)).toBe(202);
+      // What the proxy adds is the last address; the ones before it are the visitor's own words.
+      expect(await from(`198.51.100.7, ${one}`)).toBe(429);
     } finally {
       await limited.stop();
     }
