@@ -18,7 +18,8 @@ import { DataSource, type EntityManager } from 'typeorm';
  * `platform()` reads across gyms - and only reads: `virtue.platform = 'on'`
  * admits the SELECT-only policy on the tenant tables (migration 003). The
  * tables belonging to no gym are written as under `system()`; a write to a
- * gym's data goes through `run(gym)`. Only the two workers and readiness use it.
+ * gym's data goes through `run(gym)`. Only what operators read, the
+ * reconciler and readiness use it.
  *
  * Nothing else in the service may obtain a connection, a data source or a
  * repository; an architecture test holds it.

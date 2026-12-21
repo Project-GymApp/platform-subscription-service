@@ -1,10 +1,21 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
-import { ApiError } from '../common/errors/api-error';
+import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import { etag, ifMatch } from '../common/concurrency';
+import { CurrentOperator } from '../common/decorators/current-operator.decorator';
 import { OperatorOnly } from '../common/decorators/operator-only.decorator';
+import type { Operator } from '../common/interfaces/operator.interface';
+import type { OperatorActionView } from '../operators/interfaces/operator-action-view.interface';
 import { CreatePlanDto } from './dto/create-plan.dto';
 import { PatchPlanDto } from './dto/patch-plan.dto';
-import type { PlanView } from './interfaces/plan-view.interface';
+import type { OperatorPlanView } from './interfaces/operator-plan-view.interface';
 import { PlansService } from './plans.service';
+
+const PlanId = () => Param('id', new ParseUUIDPipe());
+
+function tagged(res: Response, plan: OperatorPlanView): OperatorPlanView {
+  res.setHeader('ETag', etag(plan.version));
+  return plan;
+}
 
 /** Virtue's plan catalog on the operator port. There is no DELETE. */
 @Controller('operator/v1/plans')
@@ -13,37 +24,60 @@ export class OperatorPlansController {
   constructor(private readonly plans: PlansService) {}
 
   @Get()
-  list(): Promise<PlanView[]> {
-    return this.plans.list();
+  async list(): Promise<{ items: OperatorPlanView[] }> {
+    return { items: await this.plans.listForOperator() };
   }
 
   @Get(':id')
-  async get(@Param('id', new ParseUUIDPipe()) id: string): Promise<PlanView> {
-    const plan = await this.plans.get(id);
-    if (!plan) throw ApiError.notFound();
-    return plan;
+  async get(@PlanId() id: string, @Res({ passthrough: true }) res: Response): Promise<OperatorPlanView> {
+    return tagged(res, await this.plans.getForOperator(id));
+  }
+
+  @Get(':id/actions')
+  async actions(@PlanId() id: string): Promise<{ items: OperatorActionView[] }> {
+    return { items: await this.plans.actions(id) };
+  }
+
+  @Get(':id/tenants')
+  tenants(@PlanId() id: string): Promise<{ tenantIds: string[]; truncated: boolean }> {
+    return this.plans.tenants(id);
   }
 
   @Post()
-  create(@Body() dto: CreatePlanDto): Promise<PlanView> {
-    return this.plans.create(dto);
+  async create(@Body() dto: CreatePlanDto, @CurrentOperator() operator: Operator, @Res({ passthrough: true }) res: Response): Promise<OperatorPlanView> {
+    return tagged(res, await this.plans.create(dto, operator));
   }
 
   @Patch(':id')
-  update(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: PatchPlanDto): Promise<PlanView> {
-    return this.plans.update(id, dto);
+  async update(
+    @PlanId() id: string,
+    @Body() dto: PatchPlanDto,
+    @Headers('if-match') version: string | undefined,
+    @CurrentOperator() operator: Operator,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<OperatorPlanView> {
+    return tagged(res, await this.plans.update(id, dto, ifMatch(version), operator));
   }
 
   @Post(':id/withdraw')
   @HttpCode(200)
-  withdraw(@Param('id', new ParseUUIDPipe()) id: string): Promise<PlanView> {
-    return this.plans.setStatus(id, 'WITHDRAWN');
+  async withdraw(
+    @PlanId() id: string,
+    @Headers('if-match') version: string | undefined,
+    @CurrentOperator() operator: Operator,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<OperatorPlanView> {
+    return tagged(res, await this.plans.setStatus(id, 'WITHDRAWN', ifMatch(version), operator));
   }
 
   @Post(':id/offer')
   @HttpCode(200)
-  offer(@Param('id', new ParseUUIDPipe()) id: string): Promise<PlanView> {
-    return this.plans.setStatus(id, 'OFFERED');
+  async offer(
+    @PlanId() id: string,
+    @Headers('if-match') version: string | undefined,
+    @CurrentOperator() operator: Operator,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<OperatorPlanView> {
+    return tagged(res, await this.plans.setStatus(id, 'OFFERED', ifMatch(version), operator));
   }
 }
-

@@ -204,8 +204,10 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: '#/components/schemas/Plan' }
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/OperatorPlan' } }
         '401': { $ref: '#/components/responses/Problem' }
     post:
       tags: [operator]
@@ -219,9 +221,10 @@ paths:
       responses:
         '201':
           description: Created.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Plan' }
+              schema: { $ref: '#/components/schemas/OperatorPlan' }
         '400': { $ref: '#/components/responses/Malformed' }
         '401': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
@@ -236,17 +239,19 @@ paths:
       responses:
         '200':
           description: The plan.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Plan' }
+              schema: { $ref: '#/components/schemas/OperatorPlan' }
         '400': { $ref: '#/components/responses/Malformed' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
     patch:
       tags: [operator]
       operationId: updatePlan
-      description: Description, prices, currency, entitlements. The name never changes.
+      description: Description, prices, currency, entitlements. The name never changes. What leaves the plan as it was is no change.
       security: [{ operator: [] }]
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
       requestBody:
         required: true
         content:
@@ -255,12 +260,15 @@ paths:
       responses:
         '200':
           description: Updated.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Plan' }
+              schema: { $ref: '#/components/schemas/OperatorPlan' }
         '400': { $ref: '#/components/responses/Malformed' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
 
   /operator/v1/plans/{id}/withdraw:
     parameters:
@@ -269,15 +277,19 @@ paths:
       tags: [operator]
       operationId: withdrawPlan
       security: [{ operator: [] }]
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
       responses:
         '200':
           description: No longer offered; gyms on it stay on it.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Plan' }
+              schema: { $ref: '#/components/schemas/OperatorPlan' }
         '400': { $ref: '#/components/responses/Malformed' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
 
   /operator/v1/plans/{id}/offer:
     parameters:
@@ -286,12 +298,61 @@ paths:
       tags: [operator]
       operationId: offerPlan
       security: [{ operator: [] }]
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
       responses:
         '200':
           description: Offered again.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Plan' }
+              schema: { $ref: '#/components/schemas/OperatorPlan' }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+
+  /operator/v1/plans/{id}/actions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [operator]
+      operationId: listPlanActions
+      description: Who created, edited, withdrew or offered it, newest first. EDITED carries the changed fields before and after.
+      security: [{ operator: [] }]
+      responses:
+        '200':
+          description: Its history.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/OperatorAction' } }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /operator/v1/plans/{id}/tenants:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [operator]
+      operationId: listPlanTenants
+      description: The gyms counted in `gyms`, for the console's filter by plan. At most 5,000.
+      security: [{ operator: [] }]
+      responses:
+        '200':
+          description: Gyms whose active subscription is on the plan.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tenantIds, truncated]
+                properties:
+                  tenantIds: { type: array, items: { type: string, format: uuid } }
+                  truncated: { type: boolean }
         '400': { $ref: '#/components/responses/Malformed' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
@@ -455,9 +516,23 @@ components:
       bearerFormat: JWT
       description: Service token (C21), audience platform-subscription.
     operator:
-      type: apiKey
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: An operator's token (015), or the server's shared credential in X-Operator-Credential; never both.
+
+  parameters:
+    IfMatch:
+      name: If-Match
       in: header
-      name: X-Operator-Credential
+      required: true
+      description: The ETag last read. Missing is 428; old is 412.
+      schema: { type: string }
+
+  headers:
+    ETag:
+      description: The version, to send back as If-Match.
+      schema: { type: string }
 
   responses:
     Problem:
@@ -505,6 +580,28 @@ components:
         currency: { type: string }
         entitlements: { type: object }
         status: { type: string, enum: [OFFERED, WITHDRAWN] }
+    OperatorPlan:
+      allOf:
+        - { $ref: '#/components/schemas/Plan' }
+        - type: object
+          required: [version, gyms, updatedAt]
+          properties:
+            version: { type: integer }
+            gyms: { type: integer, description: Gyms whose active subscription is on it. }
+            updatedAt: { type: string, format: date-time }
+    OperatorAction:
+      type: object
+      required: [kind, detail, actor, occurredAt]
+      properties:
+        kind: { type: string, enum: [CREATED, EDITED, WITHDRAWN, OFFERED, RESUMED] }
+        detail: { type: object }
+        actor:
+          type: object
+          required: [type]
+          properties:
+            type: { type: string, enum: [OPERATOR, SERVER] }
+            id: { type: string, format: uuid, description: The operator in Auth; absent for SERVER. }
+        occurredAt: { type: string, format: date-time }
     PlanCreate:
       type: object
       required: [name, monthlyPrice, yearlyPrice, currency]
