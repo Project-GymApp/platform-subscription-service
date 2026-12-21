@@ -19,6 +19,13 @@ export async function plan(svc: RunningService, over: Record<string, unknown> = 
   return res.body as { id: string; name: string };
 }
 
+/** Withdraws the plan or offers it again, over whatever version it has. */
+export async function setOffered(svc: RunningService, id: string, how: 'withdraw' | 'offer') {
+  const { etag } = await svc.console('GET', `/operator/v1/plans/${id}`);
+  const res = await svc.console('POST', `/operator/v1/plans/${id}/${how}`, undefined, { ifMatch: etag });
+  if (res.status !== 200) throw new Error(`plan not changed: ${res.status} ${res.text}`);
+}
+
 export const signupBody = (planId: string, over: Record<string, unknown> = {}) => ({
   gymName: 'Gimnasio Norte',
   slug: slug(),

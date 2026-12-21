@@ -57,9 +57,10 @@ describe('architecture: database access', () => {
     ]);
   });
 
-  it('reads across gyms only in the sign-up operator list, the reconciler and readiness', () => {
+  it('reads across gyms only for the operators, the reconciler and readiness', () => {
     expect(named(/\.platform\(/)).toEqual([
       'health/database-health.indicator.ts',
+      'plans/plans.service.ts',
       'signups/signups-operator.service.ts',
       'subscriptions/subscription.reconciler.ts',
     ]);

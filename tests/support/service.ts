@@ -83,8 +83,9 @@ export class RunningService {
     });
     const text = await res.text();
     const retryAfter = res.headers.get('retry-after');
+    const etag = res.headers.get('etag') ?? undefined;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return { status: res.status, body: (text ? JSON.parse(text) : undefined) as any, text, retryAfter };
+    return { status: res.status, body: (text ? JSON.parse(text) : undefined) as any, text, retryAfter, etag };
   }
 
   /** The application port: public, staff (session) or internal (service token). */
@@ -95,6 +96,12 @@ export class RunningService {
   /** The operator port, with the credential unless told otherwise. */
   op(method: string, path: string, body?: unknown, headers: Record<string, string> = { 'x-operator-credential': OPERATOR_CREDENTIAL }) {
     return this.send(this.operator, method, path, headers, body);
+  }
+
+  /** The operator port as the console uses it: an operator's token and, on a change, the version read. */
+  async console(method: string, path: string, body?: unknown, { ifMatch, operatorId }: { ifMatch?: string; operatorId?: string } = {}) {
+    const authorization = `Bearer ${await this.issuer.operatorToken({ sub: operatorId })}`;
+    return this.op(method, path, body, { authorization, ...(ifMatch ? { 'if-match': ifMatch } : {}) });
   }
 
   async stop(): Promise<void> {

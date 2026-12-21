@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { plan, signUp } from '../support/fixtures';
+import { plan, signUp, setOffered } from '../support/fixtures';
 import { RunningService } from '../support/service';
 
 /** The staff API, route by route: shapes, statuses and problem types. */
@@ -44,14 +44,14 @@ describe('contract: staff API', () => {
   it('a withdrawn plan stays visible to the gym holding it, marked withdrawn, and a withdrawn plan is refused as a target', async () => {
     const { tenantId } = await signUp(svc, basic.id);
     const owner = await svc.issuer.session(tenantId);
-    await svc.op('POST', `/operator/v1/plans/${basic.id}/withdraw`);
+    await setOffered(svc, basic.id, 'withdraw');
     const read = await svc.call('GET', '/api/v1/subscription', owner);
     expect(read.body.offeredPlans.find((p: { id: string }) => p.id === basic.id)).toMatchObject({ withdrawn: true });
-    await svc.op('POST', `/operator/v1/plans/${pro.id}/withdraw`);
+    await setOffered(svc, pro.id, 'withdraw');
     const toWithdrawn = await svc.call('PUT', '/api/v1/subscription/plan', owner, { planId: pro.id, period: 'MONTHLY' });
     expect([toWithdrawn.status, problem(toWithdrawn.body)]).toEqual([422, 'plan-not-offered']);
-    await svc.op('POST', `/operator/v1/plans/${basic.id}/offer`);
-    await svc.op('POST', `/operator/v1/plans/${pro.id}/offer`);
+    await setOffered(svc, basic.id, 'offer');
+    await setOffered(svc, pro.id, 'offer');
   });
 
   it('PUT: 200 the subscription, 409 no-change, 422 plan-not-offered, 400 malformed', async () => {

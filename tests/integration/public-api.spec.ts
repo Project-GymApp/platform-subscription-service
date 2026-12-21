@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { asOwner } from '../support/db';
-import { plan, signupBody, email } from '../support/fixtures';
+import { plan, signupBody, email, setOffered } from '../support/fixtures';
 import { RunningService, TERMS } from '../support/service';
 
 describe('public sign-up surface', () => {
@@ -14,7 +14,7 @@ describe('public sign-up surface', () => {
 
   it('options: offered plans only, no entitlements, current terms', async () => {
     const hidden = await plan(svc);
-    await svc.op('POST', `/operator/v1/plans/${hidden.id}/withdraw`);
+    await setOffered(svc, hidden.id, 'withdraw');
     const { status, body } = await svc.call('GET', '/public/v1/signup-options');
     expect(status).toBe(200);
     expect(body.plans.some((p: { id: string }) => p.id === hidden.id)).toBe(false);
