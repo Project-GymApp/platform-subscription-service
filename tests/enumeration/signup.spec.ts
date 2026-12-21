@@ -1,4 +1,4 @@
-import { plan, signUp, signupBody } from '../support/fixtures';
+import { email, plan, signUp, signupBody } from '../support/fixtures';
 import { RunningService } from '../support/service';
 
 /** The public surface never says whether an address already owns a gym. */
@@ -11,12 +11,30 @@ describe('public enumeration', () => {
   });
   afterAll(() => svc.stop());
 
-  it('submit answers byte-identically for an email that owns a gym and one that does not', async () => {
+  /** What differs in every answer: the secret and the instant. */
+  const shape = (text: string) => text.replace(/("correction":)"[\w-]{43}"/, '$1').replace(/("expiresAt":)"[^"]{24}"/, '$1');
+
+  it('submit answers alike for an email that owns a gym and one that does not', async () => {
     const { body: first } = await signUp(svc, planId);
     const known = await svc.call('POST', '/public/v1/signups', undefined, signupBody(planId, { owner: first.owner }));
     const fresh = await svc.call('POST', '/public/v1/signups', undefined, signupBody(planId));
     expect(known.status).toBe(fresh.status);
-    expect(known.text).toBe(fresh.text);
+    expect(shape(known.text)).toBe(shape(fresh.text));
+    expect(shape(known.text)).toBe('{"status":"CONFIRMATION_SENT","correction":,"expiresAt":}');
+  });
+
+  it('a correction answers alike for an email that owns a gym, one already signing up and an unknown one', async () => {
+    const { body: owner } = await signUp(svc, planId);
+    const waiting = signupBody(planId);
+    await svc.call('POST', '/public/v1/signups', undefined, waiting);
+    const { correction } = (await svc.call('POST', '/public/v1/signups', undefined, signupBody(planId))).body;
+    const texts = [];
+    for (const to of [owner.owner.email, waiting.owner.email, email()]) {
+      const res = await svc.call('POST', '/public/v1/signups/correction', undefined, { correction, email: to });
+      expect(res.status).toBe(202);
+      texts.push(res.text);
+    }
+    expect(new Set(texts).size).toBe(1);
   });
 
   it('confirm answers the same for unknown, expired and lapsed tokens', async () => {
