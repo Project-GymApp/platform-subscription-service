@@ -23,7 +23,10 @@ export class SignUp {
   @Column('varchar', { length: 7 }) period!: 'MONTHLY' | 'YEARLY';
   @Column('varchar', { length: 40 }) termsVersion!: string;
   @Column('timestamptz') termsAcceptedAt!: Date;
+  @Column('varchar', { length: 40, nullable: true }) privacyVersion!: string | null;
   @Column('char', { length: 64, unique: true }) confirmationHash!: string;
+  /** Of the secret that lets the page that signed up correct the email; null on rows of before 015 and once lapsed. */
+  @Column('char', { length: 64, unique: true, nullable: true }) correctionHash!: string | null;
   @Column('timestamptz') expiresAt!: Date;
   @Column('timestamptz', { nullable: true }) confirmedAt!: Date | null;
   @Column('uuid', { nullable: true }) tenantId!: string | null;

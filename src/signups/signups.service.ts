@@ -16,6 +16,7 @@ import { Metrics } from '../observability/metrics';
 import { PlansService } from '../plans/plans.service';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
 import type { SignupDto } from './dto/signup.dto';
+import { SignUpMessage } from './entities/sign-up-message.entity';
 import { SignUp } from './entities/sign-up.entity';
 import { SignupWorker } from './signup.worker';
 import type { SignupOptions } from './interfaces/signup-options.interface';
@@ -107,8 +108,9 @@ export class SignupsService {
     const email = input.owner.email.trim().toLowerCase();
     try {
       await this.transaction.system(async (em) => {
+        const id = randomUUID();
         await em.insert(SignUp, {
-          id: randomUUID(),
+          id,
           state: 'PENDING',
           slug: input.slug.trim(),
           slugKey: slugKey(input.slug),
@@ -129,6 +131,7 @@ export class SignupsService {
           sourceHash,
           emailHash,
         });
+        await em.insert(SignUpMessage, { id: randomUUID(), signUpId: id, sourceHash, emailHash });
         await this.outbox.requestDelivery(
           em,
           {

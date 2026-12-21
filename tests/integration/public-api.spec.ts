@@ -47,7 +47,7 @@ describe('public sign-up surface', () => {
     const limited = await RunningService.start({ SIGNUPS_PER_SOURCE_HOUR: '2', SIGNUPS_PER_EMAIL_HOUR: '1' });
     try {
       const p = (await plan(limited)).id;
-      await asOwner(`DELETE FROM sign_ups WHERE source_hash IS NOT NULL`);
+      await asOwner(`DELETE FROM sign_up_messages`);
       const e = email();
       const mk = () => signupBody(p, { owner: { ...signupBody(p).owner, email: e } });
       expect((await limited.call('POST', '/public/v1/signups', undefined, mk())).status).toBe(202);

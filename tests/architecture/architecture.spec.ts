@@ -3,7 +3,7 @@ import { join, relative } from 'node:path';
 
 /**
  * Rules held as code: no DELETE anywhere; the
- * five tables and no more; peers reached only through src/clients; and no
+ * tables of the data models and no more; peers reached only through src/clients; and no
  * outbound call while a transaction is open. Where `system()` and
  * `platform()` may be used is held by db-access.spec.ts.
  */
@@ -50,8 +50,8 @@ describe('architecture', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('creates exactly the five tables of data-model.md', () => {
-    expect([...migrations.matchAll(/CREATE TABLE (\w+)/gi)].map((m) => m[1]).sort()).toEqual(['outbox', 'plans', 'sign_ups', 'subscription_changes', 'subscriptions']);
+  it('creates exactly the tables of the data models (008, 015)', () => {
+    expect([...migrations.matchAll(/CREATE TABLE (\w+)/gi)].map((m) => m[1]).sort()).toEqual(['operator_actions', 'outbox', 'plans', 'sign_up_messages', 'sign_ups', 'subscription_changes', 'subscriptions']);
   });
 
   it('serves no DELETE route', () => {

@@ -8,7 +8,7 @@ import type { AppConfig } from '../config/app-config';
 /**
  * Limits on the public surface.
  *
- * Sign-up submissions are counted from rows already stored - no cache, no extra
+ * Confirmations requested are counted from rows already stored - no cache, no extra
  * store - by keyed hash, so no raw address or source is kept for it. The two
  * public reads use an in-process window per source: a second instance doubles
  * the ceiling, which is accepted until abuse calls for a shared store.
@@ -27,7 +27,7 @@ export class RateLimitService {
     return createHmac('sha256', this.config.get('RATE_LIMIT_KEY', { infer: true })).update(value.trim().toLowerCase()).digest('hex');
   }
 
-  /** Throws 429 when this source or this email has submitted too many sign-ups in the last hour. */
+  /** Throws 429 when this source or this email has requested too many confirmations in the last hour. */
   async checkSignup(em: EntityManager, sourceHash: string, emailHash: string): Promise<void> {
     const perSource = this.config.get('SIGNUPS_PER_SOURCE_HOUR', { infer: true });
     const perEmail = this.config.get('SIGNUPS_PER_EMAIL_HOUR', { infer: true });
@@ -35,7 +35,7 @@ export class RateLimitService {
     const rows: { by_source: string; by_email: string }[] = await em.query(
       `SELECT count(*) FILTER (WHERE source_hash = $1) AS by_source,
               count(*) FILTER (WHERE email_hash = $2)  AS by_email
-         FROM sign_ups WHERE created_at > now() - interval '1 hour'`,
+         FROM sign_up_messages WHERE created_at > now() - interval '1 hour'`,
       [sourceHash, emailHash],
     );
     if (Number(rows[0].by_source) >= perSource || Number(rows[0].by_email) >= perEmail) throw ApiError.tooManyRequests(3600);

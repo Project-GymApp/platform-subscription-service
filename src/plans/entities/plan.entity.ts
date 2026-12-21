@@ -15,6 +15,7 @@ export class Plan {
   @Column('char', { length: 3 }) currency!: string;
   @Column('jsonb', { default: {} }) entitlements!: Record<string, unknown>;
   @Column('varchar', { length: 10, default: 'OFFERED' }) status!: 'OFFERED' | 'WITHDRAWN';
+  @Column('int', { default: 1 }) version!: number;
   @Column('timestamptz', { default: () => 'now()' }) createdAt!: Date;
   @Column('timestamptz', { default: () => 'now()' }) updatedAt!: Date;
 }

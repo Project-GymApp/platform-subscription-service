@@ -13,7 +13,7 @@ import { DataSource, type EntityManager } from 'typeorm';
  *
  * `system()` opens one with no tenant: every tenant-scoped table then reads as
  * empty, so it reaches only the tables belonging to no gym: `plans`,
- * `sign_ups` and `outbox`.
+ * `sign_ups`, `sign_up_messages`, `operator_actions` and `outbox`.
  *
  * `platform()` reads across gyms - and only reads: `virtue.platform = 'on'`
  * admits the SELECT-only policy on the tenant tables (migration 003). The
