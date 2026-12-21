@@ -115,6 +115,21 @@ export class TestIssuer {
       .sign(this.key);
   }
 
+  /** An operator's token (015), as the console gets it from Auth; every field overridable to build a wrong one. */
+  operatorToken(opts: { sub?: string; aud?: string; iss?: string; typ?: string; expiresIn?: number; claims?: Record<string, unknown> } = {}): Promise<string> {
+    const now = Math.floor(Date.now() / 1000);
+    const exp = now + (opts.expiresIn ?? 45);
+    return new SignJWT({ token_use: 'operator', sid: randomUUID(), ...opts.claims })
+      .setProtectedHeader({ alg: 'RS256', typ: opts.typ ?? 'op+jwt', kid: 'test-1' })
+      .setIssuer(opts.iss ?? 'virtue-auth')
+      .setAudience(opts.aud ?? 'virtue-console')
+      .setSubject(opts.sub ?? randomUUID())
+      .setIssuedAt(Math.min(now, exp - 1))
+      .setExpirationTime(exp)
+      .setJti(randomUUID())
+      .sign(this.key);
+  }
+
   stop(): Promise<void> {
     return new Promise((resolve) => {
       this.server.closeAllConnections();
