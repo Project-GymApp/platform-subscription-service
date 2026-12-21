@@ -17,7 +17,7 @@ paths:
     get:
       tags: [public]
       operationId: signupOptions
-      description: Offered plans, offered country settings and the current terms. No entitlements.
+      description: Offered plans, offered country settings and the current terms and personal-data policy. No entitlements. Never cached.
       responses:
         '200':
           description: Options.
@@ -630,7 +630,7 @@ components:
         withdrawn: { type: boolean }
     SignupOptions:
       type: object
-      required: [plans, countrySettings, terms]
+      required: [plans, countrySettings, terms, privacy]
       properties:
         plans: { type: array, items: { $ref: '#/components/schemas/PublicPlan' } }
         countrySettings:
@@ -643,6 +643,12 @@ components:
               timezone: { type: string }
               label: { type: string }
         terms:
+          type: object
+          required: [version, url]
+          properties:
+            version: { type: string }
+            url: { type: string }
+        privacy:
           type: object
           required: [version, url]
           properties:

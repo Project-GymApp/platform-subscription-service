@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { asOwner } from '../support/db';
 import { plan, signupBody, email, setOffered } from '../support/fixtures';
-import { RunningService, TERMS } from '../support/service';
+import { PRIVACY, RunningService, TERMS } from '../support/service';
 
 describe('public sign-up surface', () => {
   let svc: RunningService;
@@ -12,14 +12,16 @@ describe('public sign-up surface', () => {
   });
   afterAll(() => svc.stop());
 
-  it('options: offered plans only, no entitlements, current terms', async () => {
+  it('options: offered plans only, no entitlements, current texts, read again on each visit', async () => {
     const hidden = await plan(svc);
     await setOffered(svc, hidden.id, 'withdraw');
-    const { status, body } = await svc.call('GET', '/public/v1/signup-options');
+    const { status, body, cacheControl } = await svc.call('GET', '/public/v1/signup-options');
     expect(status).toBe(200);
+    expect(cacheControl).toBe('no-store');
     expect(body.plans.some((p: { id: string }) => p.id === hidden.id)).toBe(false);
     expect(JSON.stringify(body)).not.toContain('entitlements');
     expect(body.terms).toEqual({ version: TERMS, url: 'https://virtue.test/terms' });
+    expect(body.privacy).toEqual({ version: PRIVACY, url: 'https://virtue.test/privacy' });
     expect(body.countrySettings[0]).toMatchObject({ currency: 'COP', timezone: 'America/Bogota' });
   });
 

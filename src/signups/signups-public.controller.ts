@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
 import { publicPlan } from '../subscriptions/subscriptions.mapper';
@@ -19,11 +19,13 @@ export class PublicSignupController {
     private readonly limits: RateLimitService,
   ) {}
 
+  // The site shows what is on offer now, never a copy a browser kept.
   @Get('signup-options')
+  @Header('Cache-Control', 'no-store')
   async options(@Req() req: Request) {
     this.limits.checkRead(source(req));
     const o = await this.signups.options();
-    return { plans: o.plans.map((p) => publicPlan(p)), countrySettings: o.countrySettings, terms: o.terms };
+    return { plans: o.plans.map((p) => publicPlan(p)), countrySettings: o.countrySettings, terms: o.terms, privacy: o.privacy };
   }
 
   @Get('slugs/:slug/availability')

@@ -60,6 +60,7 @@ export class SignupsService {
       plans: await this.plans.offered(),
       countrySettings: countrySettings({ COUNTRY_SETTINGS: this.config.get('COUNTRY_SETTINGS', { infer: true }) }),
       terms: { version: this.config.get('TERMS_VERSION', { infer: true }), url: this.config.get('TERMS_URL', { infer: true }) },
+      privacy: { version: this.config.get('PRIVACY_VERSION', { infer: true }), url: this.config.get('PRIVACY_URL', { infer: true }) },
     };
   }
 

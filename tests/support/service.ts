@@ -8,6 +8,7 @@ import { TestIssuer } from './tokens';
 
 export const OPERATOR_CREDENTIAL = 'test_operator_credential_0123456789';
 export const TERMS = '2026-12-01';
+export const PRIVACY = '2026-12-02';
 
 export interface Published {
   readonly exchange: string;
@@ -50,6 +51,8 @@ export class RunningService {
       RATE_LIMIT_KEY: 'test_rate_limit_key_0123456789',
       TERMS_VERSION: TERMS,
       TERMS_URL: 'https://virtue.test/terms',
+      PRIVACY_VERSION: PRIVACY,
+      PRIVACY_URL: 'https://virtue.test/privacy',
       STEP_TIMEOUT_MS: '1000',
       WORKER_POLL_MS: '200',
       RELAY_INTERVAL_MS: '100',
@@ -84,8 +87,9 @@ export class RunningService {
     const text = await res.text();
     const retryAfter = res.headers.get('retry-after');
     const etag = res.headers.get('etag') ?? undefined;
+    const cacheControl = res.headers.get('cache-control') ?? undefined;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return { status: res.status, body: (text ? JSON.parse(text) : undefined) as any, text, retryAfter, etag };
+    return { status: res.status, body: (text ? JSON.parse(text) : undefined) as any, text, retryAfter, etag, cacheControl };
   }
 
   /** The application port: public, staff (session) or internal (service token). */

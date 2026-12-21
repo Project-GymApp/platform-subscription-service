@@ -18,6 +18,8 @@ const ENV = {
   RATE_LIMIT_KEY: 'k'.repeat(16),
   TERMS_VERSION: '1',
   TERMS_URL: 'https://t.example',
+  PRIVACY_VERSION: '1',
+  PRIVACY_URL: 'https://p.example',
 };
 
 describe('plan and slug keys', () => {

@@ -40,6 +40,8 @@ export class AppConfig {
   // --- Sign-up.
   @IsString() @MinLength(1) TERMS_VERSION!: string;
   @IsUrl() TERMS_URL!: string;
+  @IsString() @MinLength(1) PRIVACY_VERSION!: string;
+  @IsUrl() PRIVACY_URL!: string;
   /** JSON array of { currency, timezone, label }: what the form offers. */
   @IsString() @MinLength(2) COUNTRY_SETTINGS = '[{"currency":"COP","timezone":"America/Bogota","label":"Colombia"}]';
   @IsString() @MinLength(1) OWNER_POSITION = 'Administrador';
