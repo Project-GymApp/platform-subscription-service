@@ -112,6 +112,38 @@ paths:
         '410': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/TooMany' }
 
+  /public/v1/signups/state:
+    post:
+      tags: [public]
+      operationId: signupState
+      description: >
+        How the sign-up is going; changes nothing. 410 confirmation-invalid for an unknown, replaced, expired
+        or lapsed token: one answer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, minLength: 1 }
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, gymName]
+                additionalProperties: false
+                properties:
+                  status: { type: string, enum: [PENDING, SETTING_UP, DONE, FAILED] }
+                  gymName: { type: string }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/TooMany' }
+
   /public/v1/signups/confirm:
     post:
       tags: [public]

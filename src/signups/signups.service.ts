@@ -198,6 +198,20 @@ export class SignupsService {
   }
 
   /**
+   * How a sign-up is going, by the emailed token. Changes nothing, so opening the link confirms nothing.
+   * Unknown, replaced, expired and lapsed are one answer, the one of `confirm`.
+   */
+  async state(token: string): Promise<{ status: SignupState; gymName: string }> {
+    const row = await this.transaction.system((em) =>
+      em.findOne(SignUp, { select: { id: true, state: true, gymName: true, expiresAt: true }, where: { confirmationHash: sha256(token) } }),
+    );
+    if (!row || row.state === 'LAPSED' || (row.state === 'PENDING' && row.expiresAt.getTime() <= Date.now())) {
+      throw ApiError.gone('confirmation-invalid', 'This confirmation is not valid');
+    }
+    return { status: row.state, gymName: row.gymName };
+  }
+
+  /**
    * Confirms by the emailed token. The first valid use starts setting up; a
    * repeat changes nothing and answers the current state. Unknown,
    * expired and lapsed are one answer.

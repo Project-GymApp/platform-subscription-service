@@ -50,6 +50,14 @@ export class PublicSignupController {
     return { status: 'CONFIRMATION_SENT', ...(await this.signups.correct(dto.correction, dto.email, source(req))) };
   }
 
+  /** A POST so that the token never travels in an address. */
+  @Post('signups/state')
+  @HttpCode(200)
+  state(@Req() req: Request, @Body() dto: ConfirmSignupDto) {
+    this.limits.checkRead(source(req));
+    return this.signups.state(dto.token);
+  }
+
   @Post('signups/confirm')
   @HttpCode(200)
   async confirm(@Req() req: Request, @Body() dto: ConfirmSignupDto) {
