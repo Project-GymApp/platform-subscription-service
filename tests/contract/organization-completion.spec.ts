@@ -12,16 +12,16 @@ import { waitFor } from '../support/wait';
  * answers exactly that, and this service treats it as a refusal of the sign-up, never as something to retry.
  */
 const ORG = process.env.ORGANIZATION_REPO ?? resolve(__dirname, '..', '..', '..', 'organization-service');
-const JAVA = join(ORG, 'src', 'main', 'java', 'com', 'virtue', 'organization', 'api', 'error');
+const JAVA = join(ORG, 'src', 'main', 'java', 'com', 'virtue', 'organization');
 
 describe('contract: C28 refusal without a subscription', () => {
   it("the stand-in's body is the one Organization sends", () => {
     expect(existsSync(JAVA)).toBe(true); // a missing repository fails; it never skips
-    const types = readFileSync(join(JAVA, 'ErrorTypes.java'), 'utf8');
+    const types = readFileSync(join(JAVA, 'api', 'error', 'ErrorTypes.java'), 'utf8');
     const base = /BASE = "([^"]+)"/.exec(types)![1];
     const slug = /SUBSCRIPTION_MISSING = URI\.create\(BASE \+ "([^"]+)"\)/.exec(types)![1];
-    const api = readFileSync(join(JAVA, 'ApiException.java'), 'utf8');
-    const [, title, detail] = /subscriptionMissing\(\)[\s\S]*?SUBSCRIPTION_MISSING,\s*"([^"]+)",\s*"([^"]+)"/.exec(api)!;
+    const refusal = readFileSync(join(JAVA, 'domain', 'DomainException.java'), 'utf8');
+    const [, title, detail] = /subscriptionMissing\(\)[\s\S]*?SUBSCRIPTION_MISSING,\s*"([^"]+)",\s*"([^"]+)"/.exec(refusal)!;
     expect(SUBSCRIPTION_MISSING).toEqual({ type: base + slug, title, status: 422, detail });
   });
 
