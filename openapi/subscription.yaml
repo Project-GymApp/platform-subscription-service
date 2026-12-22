@@ -491,9 +491,10 @@ paths:
       responses:
         '200':
           description: The gym's subscription.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Subscription' }
+              schema: { $ref: '#/components/schemas/OperatorSubscription' }
         '400': { $ref: '#/components/responses/Malformed' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
@@ -510,14 +511,16 @@ paths:
       responses:
         '200':
           description: Already had one; nothing changed.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Subscription' }
+              schema: { $ref: '#/components/schemas/OperatorSubscription' }
         '201':
           description: Attached.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Subscription' }
+              schema: { $ref: '#/components/schemas/OperatorSubscription' }
         '400': { $ref: '#/components/responses/Malformed' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
@@ -531,6 +534,7 @@ paths:
       tags: [operator]
       operationId: operatorChangePlan
       security: [{ operator: [] }]
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
       requestBody:
         required: true
         content:
@@ -539,14 +543,17 @@ paths:
       responses:
         '200':
           description: Changed.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Subscription' }
+              schema: { $ref: '#/components/schemas/OperatorSubscription' }
         '400': { $ref: '#/components/responses/Malformed' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
 
   /operator/v1/tenants/{tenantId}/subscription/restore:
     parameters:
@@ -556,6 +563,7 @@ paths:
       operationId: restoreSubscription
       description: Lifts only the SUBSCRIPTION suspension cause.
       security: [{ operator: [] }]
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
       requestBody:
         content:
           application/json:
@@ -563,14 +571,59 @@ paths:
       responses:
         '200':
           description: Active again.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Subscription' }
+              schema: { $ref: '#/components/schemas/OperatorSubscription' }
         '400': { $ref: '#/components/responses/Malformed' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+
+  /operator/v1/tenants/{tenantId}/subscription/changes:
+    parameters:
+      - { name: tenantId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [operator]
+      operationId: listSubscriptionChanges
+      description: Newest first; empty for a gym with no subscription. The gym's staff are GYM, never named.
+      security: [{ operator: [] }]
+      responses:
+        '200':
+          description: Its history.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/SubscriptionChange' } }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+
+  /operator/v1/subscriptions:
+    get:
+      tags: [operator]
+      operationId: listSubscriptions
+      description: The plan of each of these gyms. A gym without a subscription is absent.
+      security: [{ operator: [] }]
+      parameters:
+        - { name: tenantIds, in: query, required: true, description: 1 to 50 separated by commas., schema: { type: string } }
+      responses:
+        '200':
+          description: One entry for each gym that has one.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/SubscriptionSummary' } }
+        '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
 
 components:
   securitySchemes:
@@ -766,6 +819,50 @@ components:
         since: { type: string, format: date-time }
         termsVersion: { type: string, nullable: true }
         suspension: { type: string, enum: [applied, pending, none] }
+    OperatorSubscription:
+      allOf:
+        - $ref: '#/components/schemas/Subscription'
+        - type: object
+          required: [version]
+          properties:
+            version: { type: integer }
+    SubscriptionSummary:
+      type: object
+      required: [tenantId, state, plan, period]
+      properties:
+        tenantId: { type: string, format: uuid }
+        state: { type: string, enum: [ACTIVE, CANCELLED] }
+        plan: { $ref: '#/components/schemas/PlanName' }
+        period: { type: string, enum: [MONTHLY, YEARLY] }
+    SubscriptionChange:
+      type: object
+      required: [kind, fromPlan, toPlan, fromPeriod, toPeriod, price, actor, occurredAt]
+      properties:
+        kind: { type: string, enum: [ACTIVATED, CHANGED, CANCELLED, RESTORED] }
+        fromPlan: { allOf: [{ $ref: '#/components/schemas/PlanName' }], nullable: true }
+        toPlan: { allOf: [{ $ref: '#/components/schemas/PlanName' }], nullable: true }
+        fromPeriod: { type: string, enum: [MONTHLY, YEARLY], nullable: true }
+        toPeriod: { type: string, enum: [MONTHLY, YEARLY], nullable: true }
+        price:
+          type: object
+          nullable: true
+          required: [amount, currency]
+          properties:
+            amount: { type: string }
+            currency: { type: string }
+        actor:
+          type: object
+          required: [type]
+          properties:
+            type: { type: string, enum: [OPERATOR, SERVER, GYM, SIGNUP] }
+            id: { type: string, format: uuid, description: The operator in Auth; absent for anyone else. }
+        occurredAt: { type: string, format: date-time }
+    PlanName:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
     StaffSubscription:
       allOf:
         - $ref: '#/components/schemas/Subscription'

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { Injectable } from '@nestjs/common';
-import type { EntityManager } from 'typeorm';
+import { type EntityManager, In } from 'typeorm';
 import { pgCode } from '../common/errors/pg-code';
 import { ApiError } from '../common/errors/api-error';
 import type { Operator } from '../common/interfaces/operator.interface';
@@ -140,6 +140,12 @@ export class PlansService {
   async getIn(em: EntityManager, id: string): Promise<PlanView | undefined> {
     const plan = await em.findOneBy(Plan, { id });
     return plan ? toPlan(plan) : undefined;
+  }
+
+  /** Names of the plans asked for, withdrawn ones included. */
+  async namesIn(em: EntityManager, ids: Array<string | null>): Promise<Map<string, string>> {
+    const plans = await em.find(Plan, { select: { id: true, name: true }, where: { id: In([...new Set(ids.filter((id) => id !== null))]) } });
+    return new Map(plans.map((p) => [p.id, p.name]));
   }
 
   async offered(): Promise<PlanView[]> {
