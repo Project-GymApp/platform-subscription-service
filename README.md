@@ -8,7 +8,7 @@ Spec: `specs/010-platform-subscription/` in the Virtue SaaS repository.
 |------|---------|-----|
 | 8089 | `/public/v1` sign-up (no session), `/api/v1/subscription` (staff), `/internal/v1/tenants/{id}/entitlements` (service token, C10) | anyone / staff / services |
 | 8189 | `/health/live`, `/health/ready`, `/metrics` | platform |
-| 9089 | `/operator/v1` plans, sign-ups, attach / restore | Virtue (`X-Operator-Credential`) |
+| 9089 | `/operator/v1` plans, sign-ups, gyms' subscriptions | Virtue: an operator's token from the console (015), or the server's `X-Operator-Credential`, never both |
 
 ## Architecture
 
@@ -19,6 +19,7 @@ through `amqplib` · peers through `@nestjs/axios` · `jose` · `@nestjs/config`
 src/
   plans/          Virtue's plan catalog (operator port)
   signups/        public sign-up, the sign-up worker and sweeper, operator view and resume
+  operators/      what operators did to plans and sign-ups (015)
   subscriptions/  staff, operator and entitlements (C10) routes; the reconciler telling Organization
   clients/        Organization, People and Auth over one PeerCaller; C21 tokens; answers validated (dto/)
   rate-limit/     public-surface limits
@@ -27,6 +28,12 @@ src/
   database/       DataSource, TenantTransaction, naming strategy, migrations (sql/ carries the SQL)
   security/  health/  observability/  config/
 ```
+
+Plans and subscriptions carry a version: an operator's change needs `If-Match` (`428` without it, `412` with an
+old one). `operator_actions` and `subscription_changes` name who made each one. A sign-up that has not
+advanced for `STUCK_AFTER_MINUTES`, or that failed within the last 30 days, counts in `GET signups/summary`.
+
+`TRUSTED_PROXIES` names the proxies whose `X-Forwarded-For` is believed: the public limits count by it.
 
 Each feature folder follows the template of Virtue SaaS `specs/011-nestjs-refactor/contracts/service-template.md`:
 one building block per file, DTOs in `dto/`, entities in `entities/`, exported types in `interfaces/`.
