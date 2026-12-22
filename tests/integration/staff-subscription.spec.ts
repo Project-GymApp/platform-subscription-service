@@ -52,7 +52,7 @@ describe('staff subscription (US3, US6)', () => {
     expect(svc.peers.suspensions.get(tenantId)?.has('SUBSCRIPTION')).toBe(true);
 
     svc.peers.suspensions.get(tenantId)!.add('OPERATOR'); // Virtue suspended it too
-    const restored = await svc.op('POST', `/operator/v1/tenants/${tenantId}/subscription/restore`, {});
+    const restored = await svc.console('POST', `/operator/v1/tenants/${tenantId}/subscription/restore`, {}, { ifMatch: '"2"' });
     expect(restored.body).toMatchObject({ state: 'ACTIVE', suspension: 'none' });
     expect([...svc.peers.suspensions.get(tenantId)!]).toEqual(['OPERATOR']); // still suspended by the operator
   });

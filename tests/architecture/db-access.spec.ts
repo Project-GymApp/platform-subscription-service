@@ -63,6 +63,7 @@ describe('architecture: database access', () => {
       'plans/plans.service.ts',
       'signups/signups-operator.service.ts',
       'subscriptions/subscription.reconciler.ts',
+      'subscriptions/subscriptions.service.ts',
     ]);
   });
 

@@ -50,12 +50,12 @@ describe('contract: subscription events (exchange subscription)', () => {
     expect(text).not.toMatch(/@|40000|90000/);
   });
 
-  it('a period-only change is announced with equal plan names; the operator acts as SYSTEM', async () => {
+  it('a period-only change is announced with equal plan names; the operator acts as VIRTUE', async () => {
     const { tenantId } = await signUp(svc, basic);
-    await svc.op('PUT', `/operator/v1/tenants/${tenantId}/subscription/plan`, { planId: basic, period: 'YEARLY' });
+    await svc.console('PUT', `/operator/v1/tenants/${tenantId}/subscription/plan`, { planId: basic, period: 'YEARLY' }, { ifMatch: '"1"' });
     const changed = (await envelopeOf(tenantId, 'subscription.changed'))![0];
     expect(changed.body.payload).toEqual({ tenantId, fromPlan: basicName, toPlan: basicName });
-    expect(changed.body).toMatchObject({ actorType: 'SYSTEM', actorStaffId: null });
+    expect(changed.body).toMatchObject({ actorType: 'VIRTUE', actorStaffId: null });
   });
 
   it('one event per change under a concurrent double change; subscription.expired is never published', async () => {
