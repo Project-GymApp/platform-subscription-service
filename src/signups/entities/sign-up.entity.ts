@@ -1,9 +1,5 @@
 import { Column, Entity, PrimaryColumn } from 'typeorm';
 
-/**
- * `sign_ups` (migration 004): a gym joining before it exists, belonging to no
- * gym. The owner's fields are set to NULL once it lapses or is done.
- */
 @Entity('sign_ups')
 export class SignUp {
   @PrimaryColumn('uuid') id!: string;
@@ -25,7 +21,6 @@ export class SignUp {
   @Column('timestamptz') termsAcceptedAt!: Date;
   @Column('varchar', { length: 40, nullable: true }) privacyVersion!: string | null;
   @Column('char', { length: 64, unique: true }) confirmationHash!: string;
-  /** Of the secret that lets the page that signed up correct the email; null on rows of before 015 and once lapsed. */
   @Column('char', { length: 64, unique: true, nullable: true }) correctionHash!: string | null;
   @Column('timestamptz') expiresAt!: Date;
   @Column('timestamptz', { nullable: true }) confirmedAt!: Date | null;

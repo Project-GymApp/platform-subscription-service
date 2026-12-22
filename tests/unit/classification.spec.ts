@@ -2,7 +2,6 @@ import { ApiError } from '../../src/common/errors/api-error';
 import { RateLimitService } from '../../src/rate-limit/rate-limit.service';
 import { SignupSteps } from '../../src/signups/signup-steps.service';
 
-/** The sign-up failure classification and the public read window: pure rules, no database. */
 const worker = (() => {
   const w = Object.create(SignupSteps.prototype) as Record<string, unknown>;
   w.metrics = { step: jest.fn() };
@@ -45,7 +44,7 @@ describe('public read window', () => {
     }
     expect(refused?.status).toBe(429);
     expect(refused?.retryAfterS).toBe(3599);
-    limits.checkRead('203.0.113.8', T0 + 1000); // another source is unaffected
+    limits.checkRead('203.0.113.8', T0 + 1000);
   });
 
   it('the window slides: an hour later the source is allowed again', () => {

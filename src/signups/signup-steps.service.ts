@@ -24,17 +24,6 @@ const STEP_NAME: Record<Step, string> = {
   SUBSCRIBED: 'complete-gym',
 };
 
-/**
- * The five steps of setting up a confirmed sign-up:
- *
- *   NONE -> TENANT_CREATED -> OWNER_CREATED -> ACCESS_CREATED -> SUBSCRIBED -> DONE
- *          Organization     People           Auth            here       Organization
- *
- * One call per step, never inside a transaction; the step is recorded in its
- * own transaction after the call returns, so an interruption resumes from the
- * last step recorded. Every step is idempotent at its owner, so repeating one
- * creates nothing twice.
- */
 @Injectable()
 export class SignupSteps {
   private readonly log = new Logger('signup-worker');
@@ -49,14 +38,12 @@ export class SignupSteps {
     private readonly metrics: Metrics,
   ) {}
 
-  /** Runs the row's next step. Never throws. */
   async next(row: ClaimedSignup): Promise<StepOutcome> {
     try {
       switch (row.step) {
         case 'NONE': {
           const a = await this.organization.createGym(row.id, { slug: row.slug, name: row.gymName, currency: row.currency, timezone: row.timezone });
           if (a.outcome !== 'ok') return this.classify('create-gym', a, true);
-          // An answer without the new gym is a refusal: nothing to carry on with.
           const created = answerAs(CreatedGymDto, a.body);
           if (!created) return this.classify('create-gym', { ...a, outcome: 'refused' }, false);
           const { tenantId } = created;
@@ -83,7 +70,6 @@ export class SignupSteps {
           return this.record(row, 'ACCESS_CREATED', {});
         }
         case 'ACCESS_CREATED': {
-          // Not a call: this service's own write. A plan withdrawn since submit is still honoured.
           await this.subscriptions.activate(row.tenantId!, row.planId, row.period, { type: 'SIGNUP' }, {
             requireOffered: false,
             terms: { version: row.termsVersion, acceptedAt: row.termsAcceptedAt },
@@ -112,7 +98,6 @@ export class SignupSteps {
         }
       }
     } catch (err) {
-      // Our own database failed: nothing was decided, so try again later.
       this.log.warn('sign-up step failed locally', { detail: errorCode(err) });
       return { kind: 'wait' };
     }
@@ -130,7 +115,6 @@ export class SignupSteps {
     };
   }
 
-  /** transient -> wait; a refusal -> fail for good with the closed reason. */
   private classify(step: string, a: Answer, isCreateGym: boolean): { kind: 'failed'; reason: Reason } | { kind: 'wait' } {
     if (a.outcome === 'transient') {
       this.metrics.step(step, 'transient');
@@ -144,7 +128,6 @@ export class SignupSteps {
   }
 }
 
-/** A peer's answer as its DTO, or undefined when it does not read as one. */
 function answerAs<T extends object>(dto: new () => T, body: unknown): T | undefined {
   try {
     return parseAs(dto, body);

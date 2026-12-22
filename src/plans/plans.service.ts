@@ -40,23 +40,15 @@ async function forOperator(em: EntityManager, id: string): Promise<OperatorPlanV
 
 const EDITABLE = ['description', 'monthlyPrice', 'yearlyPrice', 'currency', 'entitlements'] as const;
 
-/** As the column keeps it: "50000" and "50000.00" are one price. */
 const cents = (price: string): string => {
   const [units, decimals = ''] = price.split('.');
   return `${BigInt(units)}.${decimals.padEnd(2, '0')}`;
 };
 
-/** What Organization accepts as a list of gyms to search in. */
 const MAX_TENANTS = 5000;
 
 export const nameKey = (name: string): string => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
-/**
- * Virtue's plan catalog. Plans belong to no gym, so they are
- * read and written outside any gym's context; only the operator surface writes
- * them, reading across gyms to say how many are on each. Never deleted:
- * withdrawn, and offered again.
- */
 @Injectable()
 export class PlansService {
   constructor(private readonly transaction: TenantTransaction) {}
@@ -84,7 +76,6 @@ export class PlansService {
     }
   }
 
-  /** Absent (or null) fields keep their value; the name is not patched. */
   update(id: string, patch: PatchPlanDto, version: number, operator: Operator): Promise<OperatorPlanView> {
     return this.change(id, version, operator, 'EDITED', (plan) => {
       if (patch.description != null) plan.description = patch.description;
@@ -124,7 +115,6 @@ export class PlansService {
     });
   }
 
-  /** The gyms `gyms` counts, for the console's filter by plan. */
   async tenants(id: string): Promise<{ tenantIds: string[]; truncated: boolean }> {
     return this.transaction.platform(async (em) => {
       if (!(await em.existsBy(Plan, { id }))) throw ApiError.notFound();
@@ -142,7 +132,6 @@ export class PlansService {
     return plan ? toPlan(plan) : undefined;
   }
 
-  /** Names of the plans asked for, withdrawn ones included. */
   async namesIn(em: EntityManager, ids: Array<string | null>): Promise<Map<string, string>> {
     const plans = await em.find(Plan, { select: { id: true, name: true }, where: { id: In([...new Set(ids.filter((id) => id !== null))]) } });
     return new Map(plans.map((p) => [p.id, p.name]));
@@ -154,10 +143,6 @@ export class PlansService {
     );
   }
 
-  /**
-   * One change at a time for each plan, against the version its author read, with its record beside it.
-   * What leaves the plan as it was is no change: same version, nothing recorded.
-   */
   private change(id: string, version: number, operator: Operator, kind: 'EDITED' | Plan['status'], apply: (plan: Plan) => void): Promise<OperatorPlanView> {
     return this.transaction.platform(async (em) => {
       const plan = await em.findOne(Plan, { where: { id }, lock: { mode: 'pessimistic_write' } });

@@ -28,10 +28,6 @@ const PROVIDERS = [
   ReconcilerLifecycle,
 ];
 
-/**
- * Everything the three listeners share, built once: configuration, the pool,
- * the broker and relay, the sign-up worker, the reconciler and the sweeper.
- */
 @Module({})
 export class CoreModule {
   static forRoot(env: NodeJS.ProcessEnv = process.env, extra: DynamicModule['imports'] = []): DynamicModule {

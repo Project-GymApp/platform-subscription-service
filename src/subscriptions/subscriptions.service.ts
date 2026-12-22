@@ -17,26 +17,13 @@ import { changeViewOf, priceFor } from './subscriptions.mapper';
 
 type Period = Subscription['period'];
 
-/** Moves with plan, period and state, whoever changes them; never with the reconciler's `gym_suspension`. */
 const NEXT_VERSION = { version: () => 'version + 1', updatedAt: () => 'now()' };
 
-/** Who the gym's own trail names: its staff member, Virtue without saying who, or the system. */
 function attribution(actor: Actor) {
   if (actor.type === 'STAFF') return { actorType: 'STAFF', actorStaffId: actor.staffId } as const;
   return { actorType: actor.type === 'OPERATOR' ? 'VIRTUE' : 'SYSTEM', actorStaffId: null } as const;
 }
 
-/**
- * One subscription per gym, and its history. Every operation
- * is one transaction in the gym's own context: the row, the history row and
- * the outbox event commit together or not at all. The unique
- * `tenant_id` is what makes two concurrent attaches one subscription.
- *
- * Suspending the gym is NOT done here: cancelling records the intent
- * (`gym_suspension` differs from `state`) and the reconciler tells Organization
- * so a commit failure can never leave a suspended gym with an
- * active subscription.
- */
 @Injectable()
 export class SubscriptionsService {
   constructor(
@@ -50,7 +37,6 @@ export class SubscriptionsService {
     return this.transaction.run(tenantId, async (em) => (await em.findOneBy(Subscription, { tenantId })) ?? undefined);
   }
 
-  /** The subscriptions of these gyms, for a page of the console; a gym without one is absent. */
   async summaries(tenantIds: string[]): Promise<SubscriptionSummary[]> {
     return this.transaction.platform(async (em) => {
       const subs = await em.findBy(Subscription, { tenantId: In(tenantIds) });
@@ -59,7 +45,6 @@ export class SubscriptionsService {
     });
   }
 
-  /** Everything that happened to a gym's subscription, newest first. */
   async changes(tenantId: string): Promise<SubscriptionChangeView[]> {
     return this.transaction.run(tenantId, async (em) => {
       const changes = await em.find(SubscriptionChange, { where: { tenantId }, order: { occurredAt: 'DESC', id: 'DESC' } });
@@ -68,11 +53,6 @@ export class SubscriptionsService {
     });
   }
 
-  /**
-   * Creates the gym's subscription, or returns the one it has (idempotent).
-   * `requireOffered` is false for a sign-up: a plan withdrawn between
-   * submit and confirm is still honoured.
-   */
   async activate(
     tenantId: string,
     planId: string,
@@ -83,7 +63,6 @@ export class SubscriptionsService {
     return this.transaction.run(tenantId, async (em) => {
       const plan = await this.plans.getIn(em, planId);
       if (!plan || (opts.requireOffered && plan.status !== 'OFFERED')) throw ApiError.unprocessable('plan-not-offered', 'That plan is not offered');
-      // A concurrent attach for the same gym loses on the unique tenant_id and inserts nothing.
       const { raw } = await em
         .createQueryBuilder()
         .insert()
@@ -110,7 +89,6 @@ export class SubscriptionsService {
     });
   }
 
-  /** Moves to another plan and/or period, effective at once. An operator names the version read; the gym does not. */
   async change(tenantId: string, planId: string, period: Period, actor: Actor, version?: number): Promise<Subscription> {
     return this.transaction.run(tenantId, async (em) => {
       const current = await this.lock(em, tenantId, version);
@@ -118,7 +96,6 @@ export class SubscriptionsService {
       if (current.planId === planId && current.period === period) throw ApiError.conflict('no-change', 'Already on that plan and period');
       const from = await this.plans.getIn(em, current.planId);
       const to = await this.plans.getIn(em, planId);
-      // Staying on a withdrawn plan and changing only the period is allowed; moving to one is not.
       if (!to || (to.status !== 'OFFERED' && current.planId !== planId)) throw ApiError.unprocessable('plan-not-offered', 'That plan is not offered');
       await em.update(Subscription, { id: current.id }, { planId, period, ...NEXT_VERSION });
       await this.record(em, current, 'CHANGED', from, to, current.period, period, actor);
@@ -133,7 +110,6 @@ export class SubscriptionsService {
     });
   }
 
-  /** Cancels. The gym's suspension follows through the reconciler. */
   async cancel(tenantId: string, actor: Actor): Promise<Subscription> {
     return this.transaction.run(tenantId, async (em) => {
       const current = await this.lock(em, tenantId);
@@ -152,7 +128,6 @@ export class SubscriptionsService {
     });
   }
 
-  /** Virtue restores a cancelled subscription, optionally on another plan or period. */
   async restore(tenantId: string, actor: Actor, version: number, planId?: string, period?: Period): Promise<Subscription> {
     return this.transaction.run(tenantId, async (em) => {
       const current = await this.lock(em, tenantId, version);
@@ -169,7 +144,6 @@ export class SubscriptionsService {
     });
   }
 
-  /** Records that Organization acknowledged the suspension or its lifting; only if the state still wants it. */
   async markSuspension(tenantId: string, subscriptionId: string, state: Subscription['state'], value: 'APPLIED' | 'LIFTED'): Promise<void> {
     await this.transaction.run(tenantId, (em) => em.update(Subscription, { id: subscriptionId, state }, { gymSuspension: value, updatedAt: () => 'now()' }));
   }

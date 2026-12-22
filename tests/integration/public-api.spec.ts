@@ -74,7 +74,6 @@ describe('public sign-up surface', () => {
       const [one, other] = [`2001:db8::${randomUUID().slice(0, 4)}:1`, `2001:db8::${randomUUID().slice(0, 4)}:2`];
       expect(await from(one)).toBe(202);
       expect(await from(other)).toBe(202);
-      // What the proxy adds is the last address; the ones before it are the visitor's own words.
       expect(await from(`198.51.100.7, ${one}`)).toBe(429);
     } finally {
       await limited.stop();

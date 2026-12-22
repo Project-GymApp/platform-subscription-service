@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { plan, signUp, setOffered } from '../support/fixtures';
 import { RunningService } from '../support/service';
 
-/** The staff API, route by route: shapes, statuses and problem types. */
 describe('contract: staff API', () => {
   let svc: RunningService;
   let basic: { id: string; name: string };

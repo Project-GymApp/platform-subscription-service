@@ -36,7 +36,7 @@ describe("correcting a sign-up's email (015)", () => {
     expect(res.body).toEqual({ status: 'CONFIRMATION_SENT', expiresAt });
     expect(await row(body.slug)).toEqual({ ...before, owner_email: right });
     const again = await svc.call('POST', '/public/v1/signups', undefined, signupBody(planId, { slug: body.slug }));
-    expect(again.status).toBe(409); // still held
+    expect(again.status).toBe(409);
 
     expect((await confirm(old)).status).toBe(410);
     expect((await confirm(await tokenFor(svc, right))).body).toEqual({ status: 'SETTING_UP' });
@@ -85,7 +85,6 @@ describe("correcting a sign-up's email (015)", () => {
       const third = await correct(correction, body.owner.email, limited);
       expect(third.status).toBe(429);
       expect(Number(third.retryAfter)).toBeGreaterThan(0);
-      // Another address is still possible, until the source has asked for four.
       expect((await correct(correction, email(), limited)).status).toBe(202);
       expect((await correct(correction, email(), limited)).status).toBe(202);
       expect((await correct(correction, email(), limited)).status).toBe(429);

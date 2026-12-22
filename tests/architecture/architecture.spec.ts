@@ -1,12 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-/**
- * Rules held as code: no DELETE anywhere; the
- * tables of the data models and no more; peers reached only through src/clients; and no
- * outbound call while a transaction is open. Where `system()` and
- * `platform()` may be used is held by db-access.spec.ts.
- */
 const SRC = join(__dirname, '..', '..', 'src');
 const MIGRATIONS = join(__dirname, '..', '..', 'src', 'database', 'migrations', 'sql');
 

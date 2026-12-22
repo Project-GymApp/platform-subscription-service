@@ -13,23 +13,12 @@ import { ServiceTokenClient } from './service-token.client';
 
 const BASE_URL = { organization: 'ORGANIZATION_BASE_URL', people: 'PEOPLE_BASE_URL', auth: 'AUTH_BASE_URL' } as const;
 
-/**
- * Scopes asked of Auth per audience: everything this service is granted there.
- * One cached token per audience carries them all.
- */
 const SCOPES = {
   organization: 'organization:tenant-provision organization:tenant-complete organization:tenant-suspension organization:slug-check organization:tenant-status',
   people: 'people:owner-create',
   auth: 'auth:owner-provision',
 } as const;
 
-/**
- * The transport the three peer clients share: a service token for the peer's
- * audience, the gym named where the peer expects it, `STEP_TIMEOUT_MS` for the
- * whole request and no retry inside it. Every status is an answer
- * (`validateStatus`), classified by `outcomeOf`; no answer at all is transient.
- * Never called inside a transaction.
- */
 @Injectable()
 export class PeerCaller {
   private readonly log = new Logger('dependency');

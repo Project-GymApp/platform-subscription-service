@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Counter, Registry } from 'prom-client';
 
-/** No tenant label and no personal data. Labels are closed sets. */
 @Injectable()
 export class Metrics {
   readonly registry = new Registry();

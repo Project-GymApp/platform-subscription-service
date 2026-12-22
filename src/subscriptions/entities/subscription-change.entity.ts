@@ -1,6 +1,5 @@
 import { Column, Entity, PrimaryColumn } from 'typeorm';
 
-/** `subscription_changes` (migration 003): the history, written with each change and never updated. */
 @Entity('subscription_changes')
 export class SubscriptionChange {
   @PrimaryColumn('uuid') id!: string;
@@ -15,7 +14,6 @@ export class SubscriptionChange {
   @Column('char', { length: 3, nullable: true }) currency!: string | null;
   @Column('varchar', { length: 8 }) actorType!: 'STAFF' | 'OPERATOR' | 'SIGNUP';
   @Column('uuid', { nullable: true }) actorStaffId!: string | null;
-  /** Auth's id of the operator; null for anyone else, and when it was done from the server. */
   @Column('uuid', { nullable: true }) actorOperatorId!: string | null;
   @Column('timestamptz') occurredAt!: Date;
 }

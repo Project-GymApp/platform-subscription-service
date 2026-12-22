@@ -2,10 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-/**
- * What Organization answers to completing a gym when the gym has no active subscription: the same body as
- * `ApiException.subscriptionMissing()` there (tests/contract/organization-completion.spec.ts holds the two together).
- */
 export const SUBSCRIPTION_MISSING = {
   type: 'https://virtue.app/errors/subscription-missing',
   title: 'Subscription missing',
@@ -23,28 +19,17 @@ export interface Seen {
   readonly body: Record<string, unknown>;
 }
 
-/**
- * Stand-ins for Organization, People and Auth: three servers with the state
- * those owners keep, idempotent as the real ones.
- * `down` makes a peer answer 503; `refuse` makes the next call to a path answer
- * a given status. `calls` records every request.
- */
 export class FakePeers {
   readonly calls: Seen[] = [];
   readonly down = new Set<Peer>();
   readonly refuse = new Map<string, number>();
-  /** slug -> tenant id. */
   readonly gyms = new Map<string, string>();
   readonly complete = new Set<string>();
   readonly people = new Map<string, { staffId: string; email: string }>();
   readonly access = new Map<string, string>();
-  /** tenant id -> causes holding it suspended. */
   readonly suspensions = new Map<string, Set<string>>();
-  /** Slugs Organization says are taken or reserved, without a gym. */
   readonly reserved = new Set<string>();
-  /** Gyms that exist as far as Organization's status check is concerned. */
   readonly known = new Set<string>();
-  /** Gyms for which the stand-in refuses to complete, as Organization does without an active subscription. */
   readonly unsubscribed = new Set<string>();
   private readonly servers = new Map<Peer, { server: Server; url: string }>();
 
@@ -112,7 +97,6 @@ export class FakePeers {
     if (method === 'POST' && path === '/internal/v1/tenants') {
       const slug = String(body.slug);
       const existing = this.gyms.get(slug);
-      // Same Idempotency-Key replays: the stand-in cannot tell a replay from a clash, so a known slug owned here replays.
       if (existing) return reply(200, { tenantId: existing });
       if (this.reserved.has(slug)) return reply(409, { type: 'https://virtue/problems/slug-taken' });
       const tenantId = randomUUID();

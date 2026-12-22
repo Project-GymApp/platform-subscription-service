@@ -13,18 +13,6 @@ import { parseAs } from '../common/validation/parse-as';
 import { ServiceTokenDto } from './dto/service-token.dto';
 import { bodyOf } from './http';
 
-/**
- * This service's own service tokens: a `private_key_jwt`
- * assertion signed with this service's key proves it is `platform-subscription`; Auth
- * answers with a 5-minute token for one audience. One token is cached per
- * audience and renewed a minute before it expires; concurrent callers share
- * one request. While Auth is down the cached token is used until it expires;
- * after that outbound calls fail closed (`503`), exactly as if the callee
- * were down.
- *
- * The private key is read from a file once; it is never logged and never
- * leaves this process.
- */
 export const CLIENT_ID = 'platform-subscription';
 const RENEW_BEFORE_MS = 60_000;
 const ASSERTION_LIFETIME_S = 60;
@@ -47,7 +35,6 @@ export class ServiceTokenClient {
     private readonly metrics: Metrics,
   ) {}
 
-  /** A bearer token for `audience`, from cache when it has over a minute left. */
   async token(audience: string, scope: string, now = Date.now()): Promise<string> {
     const cached = this.cache.get(audience);
     if (cached && cached.expiresAt - RENEW_BEFORE_MS > now) return cached.token;
@@ -76,7 +63,6 @@ export class ServiceTokenClient {
         }),
       );
       if (res.status < 200 || res.status >= 300) throw new Error(`token endpoint answered ${res.status}`);
-      // An answer that cannot be read is Auth failing.
       const body = parseAs(ServiceTokenDto, bodyOf(res.data));
       this.metrics.call('auth', 'ok');
       this.cache.set(audience, { token: body.access_token, expiresAt: now + body.expires_in * 1000 });
@@ -84,7 +70,6 @@ export class ServiceTokenClient {
     } catch (err) {
       this.metrics.call('auth', 'unavailable');
       this.log.warn('no service token from Auth', { detail: `${audience}: ${errorCode(err)}` });
-      // Still valid, though due for renewal: keep using it.
       if (cached && cached.expiresAt > now) return cached.token;
       throw ApiError.dependencyUnavailable();
     }

@@ -1,7 +1,6 @@
 import { email, plan, signUp, signupBody } from '../support/fixtures';
 import { RunningService } from '../support/service';
 
-/** The public surface never says whether an address already owns a gym. */
 describe('public enumeration', () => {
   let svc: RunningService;
   let planId: string;
@@ -11,7 +10,6 @@ describe('public enumeration', () => {
   });
   afterAll(() => svc.stop());
 
-  /** What differs in every answer: the secret and the instant. */
   const shape = (text: string) => text.replace(/("correction":)"[\w-]{43}"/, '$1').replace(/("expiresAt":)"[^"]{24}"/, '$1');
 
   it('submit answers alike for an email that owns a gym and one that does not', async () => {
@@ -77,11 +75,9 @@ describe('public enumeration', () => {
     for (const secret of [tenantId, body.owner.email, body.owner.documentNumber, 'Secreto', 'Beatriz', 'Quintero', 'staffId', 'tenantId']) {
       expect(all).not.toContain(secret);
     }
-    // Taken however it is taken: in use, held by a pending sign-up, reserved, or not a code at all - one answer.
     const unavailable = [answers.usedAvail, answers.heldAvail, answers.reservedAvail, answers.malformedAvail].map((a) => a.text);
     expect(new Set(unavailable).size).toBe(1);
     expect(JSON.parse(unavailable[0])).toEqual({ available: false });
-    // A taken code is refused, and says nothing else.
     expect(answers.usedSubmit.status).toBe(409);
     expect(Object.keys(answers.usedSubmit.body).sort()).toEqual(['status', 'title', 'traceId', 'type']);
   });

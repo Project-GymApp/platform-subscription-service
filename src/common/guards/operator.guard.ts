@@ -8,15 +8,8 @@ import { Keys } from '../../security/keys.service';
 import { ApiError } from '../errors/api-error';
 import type { OperatorRequest } from '../interfaces/operator.interface';
 
-/** What only a gym's session or a service carries: with one of them it is no operator's token. */
 const FOREIGN_CLAIMS = ['tenant', 'staff', 'client', 'perms', 'scope'];
 
-/**
- * Virtue's own surface (port 9089): an operator's token from the console, or
- * the server's credential compared in constant time - never both, and never a
- * gym's session. The token lasts 45 seconds, so an operator who was
- * deactivated is out within the minute.
- */
 @Injectable()
 export class OperatorGuard implements CanActivate {
   constructor(
@@ -41,7 +34,6 @@ export class OperatorGuard implements CanActivate {
   private isServer(credential: string): boolean {
     const given = Buffer.from(credential);
     const wanted = Buffer.from(this.config.get('OPERATOR_CREDENTIAL', { infer: true }));
-    // Equal lengths first: timingSafeEqual throws on unequal ones.
     return given.length === wanted.length && timingSafeEqual(given, wanted);
   }
 

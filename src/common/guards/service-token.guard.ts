@@ -6,13 +6,6 @@ import { Keys } from '../../security/keys.service';
 import { SCOPE } from '../decorators/requires-scope.decorator';
 import { ApiError } from '../errors/api-error';
 
-/**
- * A service token: RS256 against
- * Auth's key set, `iss virtue-auth`, `typ svc+jwt`, `token_use service`,
- * `aud platform-subscription`, not expired (30 s skew) - any failure `401`;
- * then the contract's scope - `403`. The token names no gym: the gym is in the
- * path, trusted because the caller is authenticated for this contract.
- */
 export const AUDIENCE = 'platform-subscription';
 
 @Injectable()

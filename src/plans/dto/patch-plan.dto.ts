@@ -2,7 +2,6 @@ import { Type } from 'class-transformer';
 import { IsObject, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { PRICE } from './create-plan.dto';
 
-/** The name is the plan's identity and is not patched. */
 export class PatchPlanDto {
   @IsOptional() @IsString() @MaxLength(2000) description?: string;
   @IsOptional() @Matches(PRICE) monthlyPrice?: string;

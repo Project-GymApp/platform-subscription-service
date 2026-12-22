@@ -17,7 +17,6 @@ export function viewOf(sub: Subscription, plan: PlanView): SubscriptionView {
     price: { amount: priceFor(plan, sub.period), currency: plan.currency },
     since: sub.startedAt.toISOString(),
     termsVersion: sub.termsVersion,
-    // What Organization has been told: a cancelled gym is suspended once acknowledged; an active one has nothing pending.
     suspension: cancelled ? (sub.gymSuspension === 'APPLIED' ? 'applied' : 'pending') : sub.gymSuspension === 'APPLIED' ? 'pending' : 'none',
   };
 }

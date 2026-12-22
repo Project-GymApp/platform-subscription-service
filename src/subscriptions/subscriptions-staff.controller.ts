@@ -10,11 +10,6 @@ import { Reconciler } from './subscription.reconciler';
 import { SubscriptionsService } from './subscriptions.service';
 import { publicPlan, requirePlan, viewOf } from './subscriptions.mapper';
 
-/**
- * A gym's own subscription. The gym is the session's
- * and nothing else: no path, query or body names one, so another gym's
- * subscription is unreachable. `404` for a gym with none.
- */
 @Controller('api/v1/subscription')
 export class StaffSubscriptionController {
   constructor(
@@ -47,7 +42,6 @@ export class StaffSubscriptionController {
   async cancel(@Req() req: AuthenticatedRequest, @Body() dto: CancelDto) {
     if (dto.confirm !== true) throw ApiError.unprocessable('confirmation-required', 'Cancelling must be confirmed');
     await this.subscriptions.cancel(req.auth.tenantId, { type: 'STAFF', staffId: req.auth.staffId });
-    // Tell Organization now; if it is down the reconciler finishes and this says "pending".
     const sub = (await this.reconciler.reconcileGym(req.auth.tenantId))!;
     return viewOf(sub, requirePlan(await this.plans.get(sub.planId)));
   }

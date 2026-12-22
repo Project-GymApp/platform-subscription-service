@@ -3,7 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import type { AppConfig } from '../config/app-config';
 import { Reconciler } from './subscription.reconciler';
 
-/** Starts the reconciler with the process and stops it before the pool closes. */
 @Injectable()
 export class ReconcilerLifecycle implements OnApplicationBootstrap, OnModuleDestroy {
   constructor(

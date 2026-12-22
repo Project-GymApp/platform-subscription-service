@@ -33,7 +33,6 @@ describe('sign-up failure', () => {
     const failed = await waitFor(async () => svc.published.filter((p) => p.body.payload?.type === 'SIGNUP_FAILED' && p.body.payload?.to === body.owner.email.toLowerCase()));
     expect(failed).toHaveLength(1);
     expect(svc.peers.gyms.has(body.slug)).toBe(false);
-    // Nothing deleted, and the code is free of this sign-up's hold.
     expect(await asOwner('SELECT 1 FROM sign_ups WHERE slug = $1', [body.slug])).toHaveLength(1);
   });
 
@@ -52,6 +51,6 @@ describe('sign-up failure', () => {
     const reason = await waitFor(async () => (await asOwner<{ failure_reason: string | null }>('SELECT failure_reason FROM sign_ups WHERE slug = $1', [body.slug]))[0].failure_reason);
     svc.peers.refuse.delete('POST *people');
     expect(reason).toBe('REFUSED');
-    expect(svc.peers.gyms.has(body.slug)).toBe(true); // nothing deleted
+    expect(svc.peers.gyms.has(body.slug)).toBe(true);
   });
 });

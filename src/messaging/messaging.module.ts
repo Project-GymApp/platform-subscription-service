@@ -8,7 +8,6 @@ import { OutboxCipher } from './outbox-cipher.service';
 import { OutboxService } from './outbox.service';
 import { Relay } from './relay';
 
-/** The broker connection, the outbox cipher and the relay, once per process; stopped before the pool closes. */
 @Module({
   imports: [ObservabilityModule, DatabaseModule],
   providers: [

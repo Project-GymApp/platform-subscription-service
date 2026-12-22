@@ -51,10 +51,10 @@ describe('staff subscription (US3, US6)', () => {
     expect(cancelled.body).toMatchObject({ state: 'CANCELLED', suspension: 'applied' });
     expect(svc.peers.suspensions.get(tenantId)?.has('SUBSCRIPTION')).toBe(true);
 
-    svc.peers.suspensions.get(tenantId)!.add('OPERATOR'); // Virtue suspended it too
+    svc.peers.suspensions.get(tenantId)!.add('OPERATOR');
     const restored = await svc.console('POST', `/operator/v1/tenants/${tenantId}/subscription/restore`, {}, { ifMatch: '"2"' });
     expect(restored.body).toMatchObject({ state: 'ACTIVE', suspension: 'none' });
-    expect([...svc.peers.suspensions.get(tenantId)!]).toEqual(['OPERATOR']); // still suspended by the operator
+    expect([...svc.peers.suspensions.get(tenantId)!]).toEqual(['OPERATOR']);
   });
 
   it('cancel with Organization down says pending, and the reconciler finishes it', async () => {

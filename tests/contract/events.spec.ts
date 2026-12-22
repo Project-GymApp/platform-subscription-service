@@ -3,7 +3,6 @@ import { plan, signUp } from '../support/fixtures';
 import { RunningService } from '../support/service';
 import { waitFor } from '../support/wait';
 
-/** Events: full envelope, exactly the listed payload, one event per change. */
 describe('contract: subscription events (exchange subscription)', () => {
   let svc: RunningService;
   let basic: string;
@@ -45,7 +44,6 @@ describe('contract: subscription events (exchange subscription)', () => {
     expect(cancelled.body).toMatchObject({ ...shape, eventType: 'subscription.cancelled', actorType: 'STAFF' });
     expect(cancelled.body.payload).toEqual({ tenantId });
 
-    // No price, person or email anywhere in what was announced.
     const text = JSON.stringify([activated.body, changed.body, cancelled.body]);
     expect(text).not.toMatch(/@|40000|90000/);
   });

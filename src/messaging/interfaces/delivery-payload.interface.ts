@@ -1,4 +1,3 @@
-/** The two message types sent before a gym exists. */
 export type SignupMessage = 'SIGNUP_CONFIRMATION' | 'SIGNUP_FAILED';
 
 export interface DeliveryPayload {

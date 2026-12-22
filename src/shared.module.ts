@@ -11,7 +11,6 @@ import { SignupWorker } from './signups/signup.worker';
 import { Reconciler } from './subscriptions/subscription.reconciler';
 import { SubscriptionsService } from './subscriptions/subscriptions.service';
 
-/** What feature modules may inject from the core. */
 const SHARED = [ConfigService, TenantTransaction, Metrics, Keys, OrganizationClient, PlansService, SubscriptionsService, Reconciler, RateLimitService, SignupsService, SignupWorker];
 
 @Module({})

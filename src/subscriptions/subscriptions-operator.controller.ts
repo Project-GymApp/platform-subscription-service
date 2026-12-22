@@ -22,12 +22,6 @@ import { operatorViewOf, requirePlan } from './subscriptions.mapper';
 const TenantId = () => Param('tenantId', new ParseUUIDPipe());
 const by = ({ id }: Operator): Actor => ({ type: 'OPERATOR', operatorId: id });
 
-/**
- * Virtue's own changes to a gym's subscription:
- * attach one to a gym that has none, move any, restore a cancelled one. The gym
- * is named in the path; no gym is created by naming one - attach checks it
- * exists with Organization.
- */
 @Controller('operator/v1/tenants/:tenantId/subscription')
 @OperatorOnly()
 export class OperatorSubscriptionController {
@@ -45,7 +39,6 @@ export class OperatorSubscriptionController {
     return this.tagged(res, sub);
   }
 
-  /** Empty for a gym with no subscription. */
   @Get('changes')
   async changes(@TenantId() tenantId: string): Promise<{ items: SubscriptionChangeView[] }> {
     return { items: await this.subscriptions.changes(tenantId) };
@@ -55,7 +48,6 @@ export class OperatorSubscriptionController {
   async attach(@TenantId() tenantId: string, @Body() dto: AttachDto, @CurrentOperator() operator: Operator, @Res({ passthrough: true }) res: Response): Promise<OperatorSubscriptionView> {
     const existing = await this.subscriptions.get(tenantId);
     if (!existing) {
-      // A typo must not create a subscription for nothing.
       const gym = requireAnswer(await this.organization.tenantStatus(tenantId));
       if (gym.outcome !== 'ok') throw ApiError.notFound();
     }

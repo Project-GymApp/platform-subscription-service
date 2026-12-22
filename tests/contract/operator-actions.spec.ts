@@ -5,11 +5,6 @@ import { fieldsOfAnswers, operatorChanges } from '../support/openapi';
 import { RunningService } from '../support/service';
 import { waitFor } from '../support/wait';
 
-/**
- * Every operator route that changes something leaves one record naming who did it (015 FR-032, SC-006), and
- * no operator answer carries data of a gym's people or money (FR-035, SC-007). The routes and the fields come
- * from the document, so a new one fails here until it is accounted for.
- */
 describe('contract: what operators do is recorded, and what they see', () => {
   let svc: RunningService;
   let basic: { id: string };
@@ -72,7 +67,6 @@ describe('contract: what operators do is recorded, and what they see', () => {
   });
 
   it.each(Object.keys(CHANGES))('%s leaves exactly one record', async (route) => {
-    // Theirs alone, so whatever names them came from this one call.
     const operatorId = randomUUID();
     const { status } = await CHANGES[route]((method, path, body, ifMatch) => svc.console(method, path, body, { ifMatch, operatorId }));
     expect(status).toBeLessThan(300);
@@ -86,7 +80,6 @@ describe('contract: what operators do is recorded, and what they see', () => {
 
   it('no answer has a field about clients, staff, sales or payments', () => {
     const about = /client|member|staff|person|sale|payment|charge|invoice|cash|document|birth|phone|email|address|firstName|lastName/i;
-    // Only whoever is signing a gym up, while the sign-up still holds it, and the id People gave them.
     expect(fieldsOfAnswers().filter((f) => about.test(f))).toEqual(['documentNumber', 'documentType', 'email', 'firstName', 'lastName', 'staffId']);
   });
 });

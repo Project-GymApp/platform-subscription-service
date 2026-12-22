@@ -3,11 +3,6 @@ import { Logger, errorCode } from '../observability/logging';
 import { NOTIFICATION_EXCHANGE, SUBSCRIPTION_EXCHANGE } from './topology';
 
 
-/**
- * Publishes only. `start()` never throws: the service starts and serves with the
- * broker down, and events wait in the outbox. A drop schedules a
- * reconnect. A publish resolves only on the broker's confirm.
- */
 export class Broker {
   private connection?: ChannelModel;
   private channel?: ConfirmChannel;
@@ -78,7 +73,6 @@ export class Broker {
       await this.channel?.close();
       await this.connection?.close();
     } catch {
-      // Closing a broken connection is not worth reporting.
     }
     this.channel = undefined;
     this.connection = undefined;

@@ -20,7 +20,6 @@ export class OperatorSignupsController {
     return this.signups.list(q);
   }
 
-  /** Before `:id`, which would take it for one. */
   @Get('summary')
   summary() {
     return this.signups.summary();

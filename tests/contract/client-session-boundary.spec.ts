@@ -3,12 +3,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RunningService } from '../support/service';
 
-/**
- * 013 R-902: a client session is refused with 401 - as if unauthenticated -
- * on every route of this service's published API, all of which take a staff
- * session. The document lists every served route (openapi-conformance), so a
- * route added later is covered here too.
- */
 const doc = readFileSync(join(__dirname, '..', '..', 'openapi', 'subscription.yaml'), 'utf8');
 
 function documented(): string[] {

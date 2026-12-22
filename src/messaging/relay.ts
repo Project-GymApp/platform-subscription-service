@@ -9,18 +9,8 @@ import { OutboxCipher } from './outbox-cipher.service';
 import type { DeliveryPayload } from './interfaces/delivery-payload.interface';
 import { NOTIFICATION_EXCHANGE, SEND_ROUTING_KEY, SUBSCRIPTION_EXCHANGE } from './topology';
 
-/**
- * Drains the outbox to the broker. Events go in
- * occurrence order and are marked published only after the broker confirms;
- * at-least-once, so consumers deduplicate on eventId; a failure stops the pass
- * to keep order. A delivery request is decrypted, published with `expiration`
- * = the time left to the capability's expiry, and on the broker's confirm its
- * ciphertext is set to NULL - the row stays (no DELETE exists), the secret does
- * not. A row past its expiry is nulled unpublished.
- */
 const BATCH = 100;
 
-/** Published (or expired): the ciphertext goes, the row stays. */
 const SPENT = { payloadEncrypted: null, iv: null, authTag: null, publishedAt: () => 'now()' };
 
 @Injectable()
@@ -45,7 +35,6 @@ export class Relay {
     clearInterval(this.timer);
   }
 
-  /** One pass. Never throws: a database or broker outage waits for the next. */
   async drain(): Promise<void> {
     if (this.running) return;
     this.running = true;
@@ -62,7 +51,6 @@ export class Relay {
           .getMany();
         for (const row of rows) {
           if (row.kind === 'DELIVERY' && row.expiresAt && row.expiresAt.getTime() <= Date.now()) {
-            // An expired capability is worthless to its recipient and dangerous to keep.
             await em.update(Outbox, { id: row.id }, SPENT);
             continue;
           }
@@ -91,7 +79,6 @@ export class Relay {
     const payload = JSON.parse(
       this.cipher.open({ ciphertext: row.payloadEncrypted!, iv: row.iv!, authTag: row.authTag! }, row.id),
     ) as DeliveryPayload;
-    // eventId is the row id; tenantId is null for the two SIGNUP_* types only.
     const envelope = {
       eventId: row.id,
       eventType: 'notification.message.send',

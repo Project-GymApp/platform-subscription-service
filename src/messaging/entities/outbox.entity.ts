@@ -1,9 +1,5 @@
 import { Column, Entity, PrimaryColumn } from 'typeorm';
 
-/**
- * `outbox` (migration 005): an event (`payload`) or a delivery request sealed
- * at rest (`payload_encrypted`, `iv`, `auth_tag`, set to NULL once published).
- */
 @Entity('outbox')
 export class Outbox {
   @PrimaryColumn('uuid') id!: string;

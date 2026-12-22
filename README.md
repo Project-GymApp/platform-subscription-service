@@ -49,13 +49,27 @@ access across gyms, and is used only by readiness, the reconciler's sweep and th
 Repositories and query builders come only from that `em`; nothing injects a repository or touches
 `DataSource` outside `src/database/` (`tests/architecture/db-access.spec.ts`). Writes are explicit
 `insert`/`update`, never `save()`. Rows are claimed with `FOR UPDATE SKIP LOCKED` (worker, relay).
-Hand-written SQL remains in one place, commented: the sign-up rate limit's two counts over one hour.
+Hand-written SQL remains in one place: the sign-up rate limit's two counts over one hour.
 
 The data source starts in the background: the service answers `/health/live` with its database down and
 turns ready when it comes up, retrying from 1 s to 30 s.
 
 `pnpm migrate` runs the TypeORM migrations in `src/database/migrations/` as the owner, each carrying its
 SQL file from `sql/` unchanged; history is TypeORM's `migrations` table.
+
+## Reasons the code does not show
+
+The code carries no comments (constitution, Principle X). What a change here could break without noticing:
+
+- **`If-Match` is required on changes.** A read returns the row's version as an `ETag`; a change without it is `428`, so nobody overwrites a change they have not seen.
+- **Service tokens fail closed.** One token is cached per audience and renewed a minute early; concurrent callers share one request. With Auth down the cached token is used until it expires, then outbound calls answer `503`.
+- **Logs keep an allowlist of fields.** Anything not on the list is dropped, and the logger is given identifiers, never an event. A failed health check or a wrong setting is reported without its value: a driver error can name hosts and roles.
+- **No outbound call happens inside a transaction.** Each sign-up step is recorded after its call returns and is idempotent at its owner, so an interruption resumes without creating anything twice.
+- **Cancelling does not suspend the gym directly.** It records the intent and the reconciler tells Organization, so a failed commit cannot leave a suspended gym with an active subscription.
+- **Unique constraints settle the races:** one subscription per gym, and one holder per short code.
+- **The operator port takes a console token or the server's credential, never both.** The token lasts 45 seconds, so a deactivated operator is out within the minute. Lengths are compared first because `timingSafeEqual` throws on unequal ones.
+- **A confirmation email is sealed in the database** and erased once the broker confirms it.
+- **Known limit:** the public reads are limited in memory per instance; a second instance doubles the ceiling.
 
 ## Develop
 

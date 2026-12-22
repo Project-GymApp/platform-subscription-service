@@ -6,17 +6,12 @@ import { SUBSCRIPTION_MISSING } from '../support/peers';
 import { RunningService } from '../support/service';
 import { waitFor } from '../support/wait';
 
-/**
- * Both sides of completing a gym test the same body: Organization refuses to complete a gym without an active
- * subscription with `422 subscription-missing`. The stand-in used by every other suite here
- * answers exactly that, and this service treats it as a refusal of the sign-up, never as something to retry.
- */
 const ORG = process.env.ORGANIZATION_REPO ?? resolve(__dirname, '..', '..', '..', 'organization-service');
 const JAVA = join(ORG, 'src', 'main', 'java', 'com', 'virtue', 'organization');
 
 describe('contract: C28 refusal without a subscription', () => {
   it("the stand-in's body is the one Organization sends", () => {
-    expect(existsSync(JAVA)).toBe(true); // a missing repository fails; it never skips
+    expect(existsSync(JAVA)).toBe(true);
     const types = readFileSync(join(JAVA, 'api', 'error', 'ErrorTypes.java'), 'utf8');
     const base = /BASE = "([^"]+)"/.exec(types)![1];
     const slug = /SUBSCRIPTION_MISSING = URI\.create\(BASE \+ "([^"]+)"\)/.exec(types)![1];
@@ -38,7 +33,6 @@ describe('contract: C28 refusal without a subscription', () => {
       const body = signupBody(planId);
       await svc.call('POST', '/public/v1/signups', undefined, body);
       const token = await tokenFor(svc, body.owner.email.toLowerCase());
-      // The stand-in learns the gym's id when it is created; refuse every completion from then on.
       svc.peers.gyms.set = new Proxy(svc.peers.gyms.set, {
         apply: (target, self, args: [string, string]) => {
           svc.peers.unsubscribed.add(args[1]);

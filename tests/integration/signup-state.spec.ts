@@ -23,7 +23,6 @@ describe('reading how a sign-up is going (015)', () => {
   const rowOf = (slug: string) => asOwner('SELECT * FROM sign_ups WHERE slug = $1', [slug]);
   const reach = (token: string, status: string) => waitFor(async () => (await state(token)).body?.status === status);
 
-  /** Twenty readings answer the same and leave the row, and the other services, as they were. */
   async function readsWithoutEffect({ slug, token, gymName }: { slug: string; token: string; gymName: string }, status: string) {
     const row = await rowOf(slug);
     const asked = svc.peers.calls.length;

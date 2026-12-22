@@ -3,7 +3,6 @@ import { IsIn, IsString, IsUUID, Length, Matches, ValidateNested } from 'class-v
 import { Trim } from '../../common/validators/trim';
 import { OwnerDto } from './owner.dto';
 
-/** A gym's short code: 3-40 letters, digits and inner hyphens. */
 export const SLUG = /^[a-zA-Z0-9][a-zA-Z0-9-]{1,38}[a-zA-Z0-9]$/;
 
 export class SignupDto {

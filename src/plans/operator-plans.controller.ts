@@ -17,7 +17,6 @@ function tagged(res: Response, plan: OperatorPlanView): OperatorPlanView {
   return plan;
 }
 
-/** Virtue's plan catalog on the operator port. There is no DELETE. */
 @Controller('operator/v1/plans')
 @OperatorOnly()
 export class OperatorPlansController {

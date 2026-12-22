@@ -25,7 +25,6 @@ import type { SignupState } from './interfaces/signup-state.interface';
 export const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
 export const slugKey = (slug: string): string => slug.trim().toLowerCase();
 
-/** What lapsing sets: the state, and the owner's personal data and the correction secret dropped. */
 export const LAPSED: QueryDeepPartialEntity<SignUp> = {
   state: 'LAPSED',
   ownerFirstName: null,
@@ -39,12 +38,6 @@ export const LAPSED: QueryDeepPartialEntity<SignUp> = {
 
 const secret = (): string => randomBytes(32).toString('base64url');
 
-/**
- * Sign-up: a gym joining before it exists. Submitting
- * creates ONE row and one email request and nothing in any other service
- * - nothing for an unconfirmed address. Confirming starts the
- * setting-up that the worker carries out; it never runs inside this request.
- */
 @Injectable()
 export class SignupsService {
   constructor(
@@ -67,17 +60,11 @@ export class SignupsService {
     };
   }
 
-  /**
-   * Is this short code usable? Held by a live sign-up here, or unusable to
-   * Organization (in use, reserved, malformed) -> false. Organization unable to
-   * answer -> 503: never "available" on a guess.
-   */
   async available(slug: string): Promise<boolean> {
     const held = await this.transaction.system((em) => this.held(em, slug));
     if (held) return false;
     const answer = requireAnswer(await this.organization.slugUsable(slug));
     if (answer.outcome !== 'ok') return false;
-    // An answer that cannot be read is no proof the code is usable.
     try {
       return parseAs(SlugCheckDto, answer.body).usable;
     } catch {
@@ -89,10 +76,6 @@ export class SignupsService {
     return em.existsBy(SignUp, { slugKey: slugKey(slug), state: In(['PENDING', 'SETTING_UP']) });
   }
 
-  /**
-   * Records the sign-up and asks for its confirmation email. Nothing is created elsewhere.
-   * Answers the secret that corrects it, kept only as a hash.
-   */
   async submit(input: SignupDto, source: string): Promise<{ correction: string; expiresAt: Date }> {
     const plan = await this.plans.get(input.planId);
     if (!plan || plan.status !== 'OFFERED') throw ApiError.unprocessable('plan-not-offered', 'That plan is not offered');
@@ -106,7 +89,6 @@ export class SignupsService {
     if (input.privacyVersion !== this.config.get('PRIVACY_VERSION', { infer: true })) {
       throw ApiError.unprocessable('privacy-version-stale', 'The personal-data policy has changed; accept the current version');
     }
-    // Before anything is held or sent: a throttled request costs nothing.
     const sourceHash = this.limits.hash(source);
     const emailHash = this.limits.hash(input.owner.email);
     await this.transaction.system((em) => this.limits.checkSignup(em, sourceHash, emailHash));
@@ -153,7 +135,6 @@ export class SignupsService {
         });
       });
     } catch (err) {
-      // Two people submitting the same free short code at once: the hold index decides.
       if (pgCode(err) === '23505') throw ApiError.conflict('slug-taken', 'That short code is not available');
       throw err;
     }
@@ -161,11 +142,6 @@ export class SignupsService {
     return { correction, expiresAt };
   }
 
-  /**
-   * Sends the confirmation again, to another address if one is given, while the sign-up waits for it. The
-   * link sent before stops working; how long the short code is held does not move. The answer is the same
-   * whoever the address belongs to.
-   */
   async correct(correction: string, email: string | undefined, source: string): Promise<{ expiresAt: Date }> {
     return this.transaction.system(async (em) => {
       const row = await em.findOne(SignUp, { where: { correctionHash: sha256(correction) }, lock: { mode: 'pessimistic_write' } });
@@ -197,10 +173,6 @@ export class SignupsService {
     );
   }
 
-  /**
-   * How a sign-up is going, by the emailed token. Changes nothing, so opening the link confirms nothing.
-   * Unknown, replaced, expired and lapsed are one answer, the one of `confirm`.
-   */
   async state(token: string): Promise<{ status: SignupState; gymName: string }> {
     const row = await this.transaction.system((em) =>
       em.findOne(SignUp, { select: { id: true, state: true, gymName: true, expiresAt: true }, where: { confirmationHash: sha256(token) } }),
@@ -211,11 +183,6 @@ export class SignupsService {
     return { status: row.state, gymName: row.gymName };
   }
 
-  /**
-   * Confirms by the emailed token. The first valid use starts setting up; a
-   * repeat changes nothing and answers the current state. Unknown,
-   * expired and lapsed are one answer.
-   */
   async confirm(token: string): Promise<SignupState> {
     const state = await this.transaction.system(async (em) => {
       const row = await em.findOne(SignUp, {

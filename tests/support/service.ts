@@ -17,9 +17,7 @@ export interface Published {
   readonly options: { messageId: string; expiration?: string };
 }
 
-/** One running instance with its own Auth stand-in, stand-ins for Organization, People and Auth, and a fake broker. */
 export class RunningService {
-  /** Everything the relay handed the broker, in order. */
   readonly published: Published[] = [];
   brokerDown = false;
 
@@ -64,7 +62,6 @@ export class RunningService {
     const listeners = await serve(core, { application: 0, operator: 0, management: 0 });
     const url = async (app: Listeners['application']) => (await app.getUrl()).replace('[::1]', '127.0.0.1');
     const svc = new RunningService(core, listeners, issuer, peers, await url(listeners.application), await url(listeners.operator));
-    // The relay talks to this instead of RabbitMQ.
     const broker = core.get(Broker, { strict: false });
     broker.publish = (exchange, routingKey, body, options) => {
       if (svc.brokerDown) return Promise.reject(new Error('broker down'));
@@ -92,17 +89,14 @@ export class RunningService {
     return { status: res.status, body: (text ? JSON.parse(text) : undefined) as any, text, retryAfter, etag, cacheControl };
   }
 
-  /** The application port: public, staff (session) or internal (service token). */
   call(method: string, path: string, token?: string, body?: unknown, headers: Record<string, string> = {}) {
     return this.send(this.base, method, path, { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, body);
   }
 
-  /** The operator port, with the credential unless told otherwise. */
   op(method: string, path: string, body?: unknown, headers: Record<string, string> = { 'x-operator-credential': OPERATOR_CREDENTIAL }) {
     return this.send(this.operator, method, path, headers, body);
   }
 
-  /** The operator port as the console uses it: an operator's token and, on a change, the version read. */
   async console(method: string, path: string, body?: unknown, { ifMatch, operatorId }: { ifMatch?: string; operatorId?: string } = {}) {
     const authorization = `Bearer ${await this.issuer.operatorToken({ sub: operatorId })}`;
     return this.op(method, path, body, { authorization, ...(ifMatch ? { 'if-match': ifMatch } : {}) });

@@ -6,12 +6,6 @@ import { Metrics } from '../observability/metrics';
 import { SignUp } from './entities/sign-up.entity';
 import { LAPSED } from './signups.service';
 
-/**
- * Lapses sign-ups never confirmed within their 24 hours, every minute.
- * The short code is released by the state change (the hold index covers only
- * PENDING and SETTING_UP) and the owner's personal data is dropped with it
- * A confirmed sign-up never lapses.
- */
 const EVERY_MS = 60_000;
 
 @Injectable()

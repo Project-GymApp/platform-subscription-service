@@ -5,7 +5,6 @@ import { plan, setOffered, signUp } from '../support/fixtures';
 import { RunningService } from '../support/service';
 import { waitFor } from '../support/wait';
 
-/** What an operator reads and changes of a gym's subscription from the console (015, US6). */
 describe('subscriptions from the console (015)', () => {
   let svc: RunningService;
   let basic: { id: string; name: string };
@@ -63,7 +62,7 @@ describe('subscriptions from the console (015)', () => {
     expect(read.body).toMatchObject({ version: 2, plan: { id: pro.id } });
     expect(read.etag).toBe('"2"');
 
-    await cancel(tenantId); // the gym's own change moves it too
+    await cancel(tenantId);
     expect(errorOf(await svc.console('POST', path(tenantId, '/restore'), {}))).toEqual([428, 'if-match-required']);
     expect(errorOf(await svc.console('POST', path(tenantId, '/restore'), {}, { ifMatch: '"2"' }))).toEqual([412, 'version-mismatch']);
     const restored = await svc.console('POST', path(tenantId, '/restore'), {}, { ifMatch: '"3"' });

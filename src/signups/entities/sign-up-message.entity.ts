@@ -1,6 +1,5 @@
 import { Column, Entity, PrimaryColumn } from 'typeorm';
 
-/** `sign_up_messages` (migration 006): one for each confirmation requested. What the limits count. */
 @Entity('sign_up_messages')
 export class SignUpMessage {
   @PrimaryColumn('uuid') id!: string;

@@ -7,11 +7,6 @@ import type { DeliveryPayload } from './interfaces/delivery-payload.interface';
 import { Outbox } from './entities/outbox.entity';
 import { OutboxCipher } from './outbox-cipher.service';
 
-/**
- * Writes into `outbox` inside the caller's transaction, so a message exists
- * exactly when the change does. The row holds the platform's whole event
- * envelope; absent values are JSON null, never "".
- */
 @Injectable()
 export class OutboxService {
   constructor(private readonly cipher: OutboxCipher) {}
@@ -34,12 +29,6 @@ export class OutboxService {
     return eventId;
   }
 
-  /**
-   * A delivery request for Notification, sealed at rest: address and capability
-   * exist in the database only as ciphertext, and not even that once the broker
-   * has confirmed the message (the relay nulls it). `tenantId` is null - the
-   * address is unconfirmed, so no gym exists.
-   */
   async requestDelivery(em: EntityManager, payload: DeliveryPayload, expiresAt: Date): Promise<string> {
     const id = randomUUID();
     const sealed = this.cipher.seal(JSON.stringify(payload), id);

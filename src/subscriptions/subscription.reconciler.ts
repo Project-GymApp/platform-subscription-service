@@ -5,18 +5,6 @@ import { Logger, errorCode } from '../observability/logging';
 import { Subscription } from './entities/subscription.entity';
 import { SubscriptionsService } from './subscriptions.service';
 
-/**
- * Makes Organization agree with the subscription: a
- * `CANCELLED` subscription has its gym suspended by cause `SUBSCRIPTION`, an
- * `ACTIVE` one has that cause lifted - and only that cause, so a suspension
- * Virtue applied for another reason survives a restore.
- *
- * The need is written in the subscription row (`gym_suspension` differing from
- * `state`) in the same transaction as the change, so it survives anything; this
- * only delivers it. Idempotent: Organization answers 204 either way.
- * A gym Organization does not know (404) cannot be fixed by retrying and is
- * logged, not looped on.
- */
 const BATCH = 50;
 
 @Injectable()
@@ -40,7 +28,6 @@ export class Reconciler {
     clearInterval(this.timer);
   }
 
-  /** Delivers one gym's pending suspension or lifting; true when nothing is pending afterwards. */
   async reconcile(sub: Subscription): Promise<boolean> {
     const want = sub.state === 'CANCELLED' ? 'APPLIED' : 'LIFTED';
     if (sub.gymSuspension === want) return true;
@@ -59,7 +46,6 @@ export class Reconciler {
     return this.subscriptions.get(tenantId);
   }
 
-  /** One pass over the gyms whose two columns disagree. Never throws. */
   async sweep(): Promise<void> {
     if (this.running) return;
     this.running = true;

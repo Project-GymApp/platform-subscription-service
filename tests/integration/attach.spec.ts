@@ -24,7 +24,7 @@ describe('attach and entitlements (US4, US5)', () => {
     expect(first.status).toBe(201);
     const again = await svc.op('POST', `/operator/v1/tenants/${t}/subscription`, { planId, period: 'YEARLY' });
     expect(again.status).toBe(200);
-    expect(again.body.period).toBe('MONTHLY'); // nothing changed by a repeat
+    expect(again.body.period).toBe('MONTHLY');
 
     const u = gym();
     const both = await Promise.all([1, 2].map(() => svc.op('POST', `/operator/v1/tenants/${u}/subscription`, { planId, period: 'MONTHLY' })));

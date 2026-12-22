@@ -7,7 +7,6 @@ import type { AppConfig } from '../../src/config/app-config';
 import type { Keys } from '../../src/security/keys.service';
 import { TestIssuer } from '../support/tokens';
 
-/** 015 R-1109: a console operator or the server's credential, one at a time, and nobody else. */
 describe('operator guard', () => {
   const CREDENTIAL = 'credential_of_the_server_0123456789';
   let issuer: TestIssuer;

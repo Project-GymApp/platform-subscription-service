@@ -3,6 +3,5 @@ import { ServiceTokenGuard } from '../guards/service-token.guard';
 
 export const SCOPE = 'virtue:scope';
 
-/** A service token for this service carrying `scope`. */
 export const RequiresScope = (scope: string): MethodDecorator & ClassDecorator =>
   applyDecorators(SetMetadata(SCOPE, scope), UseGuards(ServiceTokenGuard));

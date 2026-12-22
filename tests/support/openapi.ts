@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 
-/** What openapi/subscription.yaml says of the operator port. */
 type Node = Record<string, unknown>;
 const doc = parse(readFileSync(join(__dirname, '..', '..', 'openapi', 'subscription.yaml'), 'utf8')) as Node;
 
@@ -19,13 +18,11 @@ function deref(node: unknown): Node | undefined {
 
 const operatorPaths = () => Object.entries(doc.paths as Record<string, Node>).filter(([path]) => path.startsWith('/operator/v1/'));
 
-/** Every documented operator route that is not a plain read, as `post /operator/v1/…`. */
 export const operatorChanges = () =>
   operatorPaths()
     .flatMap(([path, item]) => ['put', 'post', 'delete', 'patch'].filter((m) => item[m]).map((m) => `${m} ${path}`))
     .sort();
 
-/** The name of every field an operator answer can carry, at any depth; errors aside. */
 export function fieldsOfAnswers(): string[] {
   const names = new Set<string>();
   const seen = new Set<unknown>();

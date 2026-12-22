@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import { appUrl, inTenant, ownerUrl, rawClient } from '../support/db';
 
-/** 002's isolation guarantees, run as subscription_app through a raw client so they cannot depend on application code. */
 describe('database roles and row-level security', () => {
   let app: Client;
   let owner: Client;

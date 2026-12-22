@@ -10,15 +10,9 @@ import type { ClaimedSignup, Reason } from './interfaces/claimed-signup.interfac
 import { SignupSteps } from './signup-steps.service';
 
 const BACKOFF_S = [5, 30, 120, 600];
-/** A claimed row is invisible to other workers for this long; a crash frees it after. */
 const LEASE_S = 60;
 const FAILED_MAIL_TTL_MS = 24 * 3_600_000;
 
-/**
- * Claims confirmed sign-ups and drives each through SignupSteps. A transient
- * failure waits with jittered backoff; a refusal fails the sign-up for good,
- * tells the owner, and deletes nothing.
- */
 @Injectable()
 export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
@@ -43,12 +37,10 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
     clearInterval(this.timer);
   }
 
-  /** Starts a pass now unless one is running (which then runs once more). */
   kick(): void {
     void this.drain();
   }
 
-  /** Works through every sign-up that is due, then returns. Never throws. */
   async drain(): Promise<void> {
     if (this.running) {
       this.again = true;
@@ -90,7 +82,6 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
     });
   }
 
-  /** Runs steps until the sign-up is done, waiting, or failed. */
   private async run(first: ClaimedSignup): Promise<void> {
     let row = first;
     for (;;) {
@@ -108,7 +99,6 @@ export class SignupWorker implements OnApplicationBootstrap, OnModuleDestroy {
   private async wait(row: ClaimedSignup): Promise<void> {
     const secs = BACKOFF_S[Math.min(row.attempts, BACKOFF_S.length - 1)];
     const jittered = secs * (0.8 + Math.random() * 0.4);
-    // updated_at is NOT touched: a sign-up that cannot advance must look stuck.
     await this.transaction.system((em) =>
       em
         .createQueryBuilder()

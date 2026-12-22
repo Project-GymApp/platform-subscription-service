@@ -6,12 +6,6 @@ import { Raw } from 'typeorm';
 import { TenantTransaction } from '../database/tenant-transaction.service';
 import { SignUp } from '../signups/entities/sign-up.entity';
 
-/**
- * Ready when this service's own database answers and no sign-up has sat in
- * SETTING_UP for more than STUCK_AFTER_MINUTES: a stuck
- * worker shows here. Peers are not part of readiness - with them down,
- * sign-ups wait and resume. A failure carries no detail.
- */
 @Injectable()
 export class DatabaseHealthIndicator {
   constructor(

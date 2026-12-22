@@ -35,7 +35,7 @@ describe('plans (US2)', () => {
     const p = await plan(svc);
     expect((await svc.op('DELETE', `/operator/v1/plans/${p.id}`)).status).toBe(404);
     const renamed = await svc.console('PATCH', `/operator/v1/plans/${p.id}`, { name: 'Otro' }, { ifMatch: '"1"' });
-    expect(renamed.status).toBe(400); // name is not a patchable field
+    expect(renamed.status).toBe(400);
   });
 
   it('a staff session, or nothing, cannot reach the operator port', async () => {
@@ -43,7 +43,6 @@ describe('plans (US2)', () => {
     expect((await svc.op('GET', '/operator/v1/plans', undefined, { authorization: `Bearer ${session}` })).status).toBe(401);
     expect((await svc.op('GET', '/operator/v1/plans', undefined, {})).status).toBe(401);
     expect((await svc.op('GET', '/operator/v1/plans', undefined, { 'x-operator-credential': 'wrong' })).status).toBe(401);
-    // Even with the right credential, an Authorization header is refused.
     expect((await svc.op('GET', '/operator/v1/plans', undefined, { 'x-operator-credential': 'test_operator_credential_0123456789', authorization: `Bearer ${session}` })).status).toBe(401);
   });
 

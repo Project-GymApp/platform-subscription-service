@@ -26,14 +26,13 @@ describe('sign-up flow (US1)', () => {
     expect(rows[0].state).toBe('PENDING');
 
     const token = await tokenFor(svc, body.owner.email.toLowerCase());
-    expect(rows[0].confirmation_hash).not.toBe(token); // only a hash is stored
+    expect(rows[0].confirmation_hash).not.toBe(token);
     const mail = svc.published.find((p) => p.body.payload?.capability === token)!;
     expect(mail.body.tenantId).toBeNull();
     expect(mail.body.actorType).toBe('SYSTEM');
     expect(mail.body.payload.variables).toEqual({ gymName: body.gymName, gymSlug: body.slug, ownerFirstName: 'Ana' });
     expect(Number(mail.options.expiration)).toBeLessThanOrEqual(24 * 3_600_000);
 
-    // The relay nulls the sealed payload once the broker confirms.
     const sealed = await waitFor(async () => {
       const [r] = await asOwner<{ payload_encrypted: Buffer | null; published_at: Date | null }>(
         `SELECT payload_encrypted, published_at FROM outbox WHERE kind = 'DELIVERY' AND id = $1`, [mail.options.messageId]);
@@ -64,7 +63,6 @@ describe('sign-up flow (US1)', () => {
     expect(again).toMatchObject({ status: 200, body: { status: 'DONE' } });
     expect(await asOwner('SELECT 1 FROM subscriptions WHERE tenant_id = $1', [tenantId])).toHaveLength(1);
 
-    // Personal data dropped once done.
     const [row] = await asOwner<{ owner_email: string | null }>('SELECT owner_email FROM sign_ups WHERE slug = $1', [body.slug]);
     expect(row.owner_email).toBeNull();
     const event = svc.published.find((p) => p.routingKey === 'subscription.activated' && p.body.tenantId === tenantId);

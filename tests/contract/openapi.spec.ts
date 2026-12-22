@@ -4,10 +4,6 @@ import { RequestMethod, type Type } from '@nestjs/common';
 import { METHOD_METADATA, MODULE_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { API_MODULES, OPERATOR_MODULES } from '../../src/app';
 
-/**
- * openapi/subscription.yaml is the published contract: every route served on 8089 and 9089 is documented
- * there, nothing documented is missing, and every operation declares its responses.
- */
 const doc = readFileSync(join(__dirname, '..', '..', 'openapi', 'subscription.yaml'), 'utf8');
 const paths = doc.slice(doc.indexOf('\npaths:'), doc.indexOf('\ncomponents:'));
 

@@ -5,7 +5,6 @@ import { RunningService } from '../support/service';
 import { waitFor } from '../support/wait';
 import type { Peer } from '../support/peers';
 
-/** Each peer down in turn: the sign-up waits where it is, then finishes with one of everything. */
 describe('sign-up resume (SC-003)', () => {
   let svc: RunningService;
   let planId: string;
@@ -34,7 +33,6 @@ describe('sign-up resume (SC-003)', () => {
     expect(waiting).toMatchObject({ state: 'SETTING_UP', step });
 
     svc.peers.down.delete(peer);
-    // Backoff is 5 s; make it due now, as an operator's resume does.
     await asOwner(`UPDATE sign_ups SET next_attempt_at = now() WHERE slug = $1`, [body.slug]);
     const done = await waitFor(async () => (await svc.call('POST', '/public/v1/signups/confirm', undefined, { token })).body?.status === 'DONE', 20_000);
     expect(done).toBe(true);
@@ -74,7 +72,6 @@ describe('sign-up resume (SC-003)', () => {
       return list.body.items.map((i: { slug: string }) => i.slug) as string[];
     };
 
-    /** One that Organization refuses, or that waits for it. */
     async function stopped(how: 'refused' | 'waiting') {
       const body = signupBody(planId);
       await svc.call('POST', '/public/v1/signups', undefined, body);
@@ -95,7 +92,7 @@ describe('sign-up resume (SC-003)', () => {
       let slugs = await attention();
       expect(slugs).toContain(failed.slug);
       expect(slugs).not.toContain(old.slug);
-      expect(slugs).not.toContain(waiting.slug); // still trying
+      expect(slugs).not.toContain(waiting.slug);
       await asOwner("UPDATE sign_ups SET updated_at = now() - interval '1 hour' WHERE id = $1", [waiting.id]);
       slugs = await attention();
       expect(slugs).toContain(waiting.slug);

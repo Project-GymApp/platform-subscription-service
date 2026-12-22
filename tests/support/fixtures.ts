@@ -3,7 +3,6 @@ import { waitFor } from './wait';
 import { PRIVACY, type RunningService, TERMS } from './service';
 
 let n = 0;
-/** A short code no other test has used, even in a reused database. */
 export const slug = (p = 'gym') => `${p}-${randomUUID().slice(0, 8)}`;
 export const email = () => `owner-${randomUUID().slice(0, 8)}@example.test`;
 
@@ -19,7 +18,6 @@ export async function plan(svc: RunningService, over: Record<string, unknown> = 
   return res.body as { id: string; name: string };
 }
 
-/** Withdraws the plan or offers it again, over whatever version it has. */
 export async function setOffered(svc: RunningService, id: string, how: 'withdraw' | 'offer') {
   const { etag } = await svc.console('GET', `/operator/v1/plans/${id}`);
   const res = await svc.console('POST', `/operator/v1/plans/${id}/${how}`, undefined, { ifMatch: etag });
@@ -39,7 +37,6 @@ export const signupBody = (planId: string, over: Record<string, unknown> = {}) =
   ...over,
 });
 
-/** The newest confirmation token the relay handed the (fake) broker for `to`, other than `after`. */
 export async function tokenFor(svc: RunningService, to: string, after?: string): Promise<string> {
   const msg = await waitFor(async () =>
     svc.published.findLast((p) => p.body.eventType === 'notification.message.send' && p.body.payload?.type === 'SIGNUP_CONFIRMATION' && p.body.payload?.to === to && p.body.payload?.capability !== after),
@@ -48,7 +45,6 @@ export async function tokenFor(svc: RunningService, to: string, after?: string):
   return msg.body.payload.capability as string;
 }
 
-/** Submits, confirms, and waits for DONE. Returns the sign-up's tenant id. */
 export async function signUp(svc: RunningService, planId: string, over: Record<string, unknown> = {}) {
   const body = signupBody(planId, over);
   const sub = await svc.call('POST', '/public/v1/signups', undefined, body);

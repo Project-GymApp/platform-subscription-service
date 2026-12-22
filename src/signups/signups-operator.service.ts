@@ -10,15 +10,9 @@ import { actionsOn, recordAction } from '../operators/operator-actions';
 import type { ListSignupsDto } from './dto/list-signups.dto';
 import { SignUp } from './entities/sign-up.entity';
 
-/** Setting up and not advanced for STUCK_AFTER_MINUTES: derived by the database's clock, never stored. */
 const STUCK = "(s.state = 'SETTING_UP' AND s.updated_at < now() - make_interval(mins => :stuckAfter))";
-/** Someone at Virtue should look: stuck, or failed within the last 30 days. */
 const ATTENTION = `(${STUCK} OR (s.state = 'FAILED' AND s.updated_at > now() - interval '30 days'))`;
 
-/**
- * Virtue sees sign-ups by state, those needing attention, and resumes a stuck or failed one.
- * Never shows the confirmation hash, nor owner fields already dropped.
- */
 @Injectable()
 export class SignupsOperatorService {
   constructor(
@@ -58,7 +52,6 @@ export class SignupsOperatorService {
     return this.transaction.platform((em) => this.detail(em, id));
   }
 
-  /** A failed or stuck sign-up tries again from the step it reached. The caller starts the worker. */
   async resume(id: string, operator: Operator) {
     const found = await this.transaction.platform(async (em) => {
       const cur = await em.findOne(SignUp, { select: { id: true, state: true, step: true, failureReason: true }, where: { id }, lock: { mode: 'pessimistic_write' } });
@@ -67,11 +60,9 @@ export class SignupsOperatorService {
       try {
         await em.update(SignUp, { id }, { state: 'SETTING_UP', failureReason: null, nextAttemptAt: null, attempts: 0, updatedAt: () => 'now()' });
       } catch (err) {
-        // Its short code was taken by someone else while it was failed.
         if (pgCode(err) === '23505') throw ApiError.conflict('slug-taken', 'Its short code is held by another sign-up');
         throw err;
       }
-      // Where it was and why, never whose: the owner's data goes when the sign-up ends, and this stays.
       await recordAction(em, operator, { subjectType: 'SIGN_UP', subjectId: id, kind: 'RESUMED', detail: { step: cur.step, reason: cur.failureReason } });
       return this.detail(em, id);
     });

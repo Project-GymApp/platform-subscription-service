@@ -18,7 +18,6 @@ describe('tenant isolation of staff routes (US6)', () => {
     const sessionA = await svc.issuer.session(a.tenantId);
 
     const before = await asOwner('SELECT count(*)::int AS n FROM subscription_changes WHERE tenant_id = $1', [b.tenantId]);
-    // Naming gym B in a body, a query or a header changes nothing: the gym is the session's.
     const change = await svc.call('PUT', `/api/v1/subscription/plan?tenantId=${b.tenantId}`, sessionA,
       { planId: other.id, period: 'YEARLY', tenantId: b.tenantId }, { 'x-virtue-tenant-id': b.tenantId });
     expect([200, 400]).toContain(change.status);
