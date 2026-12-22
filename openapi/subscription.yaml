@@ -434,6 +434,7 @@ paths:
       parameters:
         - { name: state, in: query, schema: { type: string, enum: [PENDING, SETTING_UP, DONE, FAILED, LAPSED] } }
         - { name: stuck, in: query, schema: { type: boolean } }
+        - { name: attention, in: query, schema: { type: boolean }, description: Stuck, or failed within the last 30 days. }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
         - { name: cursor, in: query, schema: { type: string } }
       responses:
@@ -441,8 +442,30 @@ paths:
           description: Sign-ups, newest first.
           content:
             application/json:
-              schema: { type: object }
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/OperatorSignup' } }
+                  nextCursor: { type: string, nullable: true }
         '400': { $ref: '#/components/responses/Malformed' }
+        '401': { $ref: '#/components/responses/Problem' }
+
+  /operator/v1/signups/summary:
+    get:
+      tags: [operator]
+      operationId: signupsSummary
+      security: [{ operator: [] }]
+      responses:
+        '200':
+          description: How many are stuck, or failed within the last 30 days.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [needAttention]
+                properties:
+                  needAttention: { type: integer, minimum: 0 }
         '401': { $ref: '#/components/responses/Problem' }
 
   /operator/v1/signups/{id}:
@@ -455,10 +478,10 @@ paths:
       security: [{ operator: [] }]
       responses:
         '200':
-          description: The sign-up.
+          description: The sign-up, with what operators did to it, newest first.
           content:
             application/json:
-              schema: { type: object }
+              schema: { $ref: '#/components/schemas/OperatorSignupDetail' }
         '400': { $ref: '#/components/responses/Malformed' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
@@ -472,10 +495,10 @@ paths:
       security: [{ operator: [] }]
       responses:
         '200':
-          description: Back to SETTING_UP.
+          description: Back to SETTING_UP, from the step it reached. Who did it, the step and the reason are recorded.
           content:
             application/json:
-              schema: { type: object }
+              schema: { $ref: '#/components/schemas/OperatorSignupDetail' }
         '400': { $ref: '#/components/responses/Malformed' }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
@@ -711,6 +734,47 @@ components:
             version: { type: integer }
             gyms: { type: integer, description: Gyms whose active subscription is on it. }
             updatedAt: { type: string, format: date-time }
+    OperatorSignup:
+      type: object
+      required: [id, state, step, stuck, needsAttention, slug, gymName, currency, timezone, planId, period, attempts, failureReason, tenantId, staffId, termsVersion, createdAt, updatedAt, expiresAt, confirmedAt]
+      properties:
+        id: { type: string, format: uuid }
+        state: { type: string, enum: [PENDING, SETTING_UP, DONE, FAILED, LAPSED] }
+        step: { type: string, enum: [NONE, TENANT_CREATED, OWNER_CREATED, ACCESS_CREATED, SUBSCRIBED, DONE], description: The last one finished. }
+        stuck: { type: boolean, description: Setting up and not advanced for STUCK_AFTER_MINUTES. }
+        needsAttention: { type: boolean, description: Stuck, or failed within the last 30 days. }
+        slug: { type: string }
+        gymName: { type: string }
+        currency: { type: string }
+        timezone: { type: string }
+        planId: { type: string, format: uuid }
+        period: { type: string, enum: [MONTHLY, YEARLY] }
+        attempts: { type: integer }
+        failureReason: { type: string, nullable: true, enum: [SLUG_TAKEN, INVALID_SETTINGS, REFUSED, null] }
+        tenantId: { type: string, format: uuid, nullable: true }
+        staffId: { type: string, format: uuid, nullable: true }
+        termsVersion: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        confirmedAt: { type: string, format: date-time, nullable: true }
+        owner:
+          type: object
+          description: Only while the sign-up still holds it.
+          required: [firstName, lastName, email, documentType, documentNumber]
+          properties:
+            firstName: { type: string }
+            lastName: { type: string }
+            email: { type: string }
+            documentType: { type: string }
+            documentNumber: { type: string }
+    OperatorSignupDetail:
+      allOf:
+        - $ref: '#/components/schemas/OperatorSignup'
+        - type: object
+          required: [actions]
+          properties:
+            actions: { type: array, items: { $ref: '#/components/schemas/OperatorAction' } }
     OperatorAction:
       type: object
       required: [kind, detail, actor, occurredAt]
